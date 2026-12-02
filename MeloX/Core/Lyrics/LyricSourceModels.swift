@@ -73,6 +73,8 @@ struct LyricsSongMetadata: Hashable, Sendable {
     let album: String
     let artist: String
     let durationSeconds: Int
+    /// QQ 曲目的 songmid：存在时歌词客户端直连，跳过模糊搜索。
+    let qqMid: String?
 
     init(song: Song) {
         id = song.id
@@ -80,6 +82,7 @@ struct LyricsSongMetadata: Hashable, Sendable {
         album = song.album?.name ?? ""
         artist = song.artists.map(\.name).joined(separator: ",")
         durationSeconds = max(song.durationMS / 1_000, 0)
+        qqMid = song.qqMid
     }
 }
 

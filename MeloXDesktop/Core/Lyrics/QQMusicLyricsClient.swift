@@ -14,7 +14,17 @@ nonisolated struct QQMusicLyricsClient: Sendable {
 
     func lyrics(for song: LyricsSongMetadata) async throws -> QQLyricPayload {
         let match: QQMusicTrackMatch
-        if let stored = await matchStore.match(for: song.id),
+        if let songmid = song.qqMid, !songmid.isEmpty {
+            // QQ 曲目直连：songid 已知（Song.id 即 QQ songid），跳过模糊
+            // 搜索与匹配缓存。
+            match = QQMusicTrackMatch(
+                id: Int64(song.id),
+                title: song.title,
+                album: song.album,
+                artist: song.artist,
+                durationSeconds: song.durationSeconds
+            )
+        } else if let stored = await matchStore.match(for: song.id),
            QQMusicLyricMatcher.isPlausible(stored, for: song) {
             match = stored
         } else {
