@@ -55,11 +55,6 @@ struct DesktopAccountView: View {
         VStack(spacing: 12) {
             accountGroup {
                 VStack(spacing: 0) {
-                    accountAction(L10n.string("ui.messages.private.title")) {
-                        model.ui.sheet = nil
-                        model.ui.navigate(to: .section(.messages))
-                    }
-
                     if model.isSectionEnabled(.cloud) {
                         Divider()
                             .padding(.leading, 12)
@@ -70,8 +65,6 @@ struct DesktopAccountView: View {
                     }
 
                     if model.isSectionEnabled(.downloads) {
-                        Divider()
-                            .padding(.leading, 12)
                         accountAction(L10n.string("ui.navigation.downloads")) {
                             model.ui.sheet = nil
                             model.ui.navigate(to: .section(.downloads))

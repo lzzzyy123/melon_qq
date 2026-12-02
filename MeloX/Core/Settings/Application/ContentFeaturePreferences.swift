@@ -37,9 +37,11 @@ enum ContentFeature: String, CaseIterable, Identifiable {
     }
 
     static var availableCases: [ContentFeature] {
-        allCases.filter {
-            $0 != .downloads || AppFeatureAvailability.downloads
-        }
+        allCases
+            .filter { $0 != .downloads || AppFeatureAvailability.downloads }
+            // QQ 音乐数据源裁剪：播客与云盘为网易云专属能力，摘除后
+            // AppTab / LibraryPage / 搜索 scope / 设置开关全部联动隐藏。
+            .filter { $0 != .podcasts && $0 != .cloudMusic }
     }
 }
 

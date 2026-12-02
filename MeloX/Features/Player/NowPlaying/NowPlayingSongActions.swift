@@ -5,7 +5,6 @@ struct NowPlayingSongActions: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryStore.self) private var library
     @Environment(PlayerStore.self) private var player
-    @Environment(ListenTogetherStore.self) private var listenTogether
 
     let song: Song
     var showsFavoriteButton = true
@@ -144,16 +143,6 @@ struct NowPlayingSongActions: View {
                     Label(
                         "ui.song.credits.title",
                         systemImage: "info.circle"
-                    )
-                }
-                Button {
-                    presentedSheet = .listenTogether
-                } label: {
-                    Label(
-                        listenTogether.isInRoom
-                            ? L10n.string("ui.listen_together.room")
-                            : L10n.string("ui.listen_together.start"),
-                        systemImage: "person.2.wave.2"
                     )
                 }
 

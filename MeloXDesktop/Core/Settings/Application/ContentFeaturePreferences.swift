@@ -35,6 +35,12 @@ enum ContentFeature: String, CaseIterable, Identifiable {
         case .listeningHistory: "clock"
         }
     }
+
+    static var availableCases: [ContentFeature] {
+        // QQ 音乐数据源裁剪：播客与云盘为网易云专属能力，摘除后
+        // DesktopSection.requiredContentFeature 相关入口联动隐藏。
+        allCases.filter { $0 != .podcasts && $0 != .cloudMusic }
+    }
 }
 
 @MainActor
@@ -66,10 +72,12 @@ final class ContentFeaturePreferences {
     }
 
     func isEnabled(_ feature: ContentFeature) -> Bool {
-        !disabledFeatures.contains(feature)
+        ContentFeature.availableCases.contains(feature)
+            && !disabledFeatures.contains(feature)
     }
 
     func setEnabled(_ isEnabled: Bool, for feature: ContentFeature) {
+        guard ContentFeature.availableCases.contains(feature) else { return }
         if isEnabled {
             disabledFeatures.remove(feature)
         } else {

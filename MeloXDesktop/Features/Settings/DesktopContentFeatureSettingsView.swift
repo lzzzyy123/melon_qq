@@ -6,7 +6,7 @@ struct DesktopContentFeatureSettingsView: View {
     var body: some View {
         Form {
             Section("ui.settings.content_features.section") {
-                ForEach(ContentFeature.allCases) { feature in
+                ForEach(ContentFeature.availableCases) { feature in
                     Toggle(isOn: binding(for: feature)) {
                         Label {
                             VStack(alignment: .leading, spacing: 3) {

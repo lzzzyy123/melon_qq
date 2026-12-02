@@ -142,10 +142,6 @@ struct DesktopNowPlayingPlayerColumn: View {
                         openWindow(id: "main")
                     }
                 }
-                Button("ui.listen_together.title", systemImage: "person.2.wave.2") {
-                    model.ui.sheet = .listenTogether
-                }
-                .disabled(song.id <= 0)
                 if model.settings.beatNetDebugEnabled {
                     Divider()
                     Button(

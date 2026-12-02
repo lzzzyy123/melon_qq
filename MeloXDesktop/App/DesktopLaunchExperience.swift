@@ -75,7 +75,9 @@ private struct DesktopLaunchExperienceModifier: ViewModifier {
 
         guard model.settings.recognizesClipboardLinksOnLaunch,
               let text = NSPasteboard.general.string(forType: .string),
-              let link = NeteaseMusicLinkParser.parse(text) else {
+              let link = NeteaseMusicLinkParser.parse(text),
+              // QQ 音乐数据源裁剪：一起听链接不再提供入口，仅识别歌曲。
+              case .song = link else {
             return
         }
         detectedLink = link
@@ -86,8 +88,8 @@ private struct DesktopLaunchExperienceModifier: ViewModifier {
         case .song(let id):
             model.ui.isNowPlayingPresented = false
             model.ui.navigate(to: .song(id))
-        case .listenTogether(let invitation):
-            model.ui.sheet = .listenTogetherInvitation(invitation)
+        case .listenTogether:
+            break
         }
     }
 

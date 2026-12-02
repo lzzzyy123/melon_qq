@@ -153,7 +153,6 @@ private struct DesktopGeneralSettingsView: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        @Bindable var recognition = model.settings.songRecognition
 
         Form {
             Section("ui.settings.language.section") {
@@ -198,28 +197,7 @@ private struct DesktopGeneralSettingsView: View {
                 }
             }
 
-            Section("ui.recognition.title") {
-                Picker("ui.desktop.recognition.source", selection: $recognition.audioSource) {
-                    ForEach(SongRecognitionAudioSource.allCases) { source in
-                        Label(source.title, systemImage: source.systemImage).tag(source)
-                    }
-                }
-                Text(recognition.audioSource.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Picker("ui.settings.content.recognition_duration", selection: $recognition.duration) {
-                    ForEach(SongRecognitionDuration.allCases) { duration in
-                        Text(
-                            L10n.joined(
-                                [duration.title, duration.detail],
-                                separatorKey:
-                                    "ui.common.metadata_separator"
-                            )
-                        )
-                        .tag(duration)
-                    }
-                }
-            }
+            // QQ 音乐数据源裁剪：听歌识曲为网易云专属能力，设置项一并移除。
 
             Section("ui.desktop.settings.account") {
                 HStack(spacing: 12) {

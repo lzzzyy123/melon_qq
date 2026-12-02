@@ -112,7 +112,9 @@ struct ClipboardLinkRecognitionModifier: ViewModifier {
 
         guard settings.recognizesClipboardLinksOnLaunch,
               let text = UIPasteboard.general.string,
-              let link = NeteaseMusicLinkParser.parse(text) else {
+              let link = NeteaseMusicLinkParser.parse(text),
+              // QQ 音乐数据源裁剪：一起听链接不再提供入口，仅识别歌曲。
+              case .song = link else {
             return
         }
         detectedLink = link
@@ -122,8 +124,8 @@ struct ClipboardLinkRecognitionModifier: ViewModifier {
         switch link {
         case .song(let id):
             openSong(id: id)
-        case .listenTogether(let invitation):
-            listenTogetherInvitation = invitation
+        case .listenTogether:
+            break
         }
     }
 
