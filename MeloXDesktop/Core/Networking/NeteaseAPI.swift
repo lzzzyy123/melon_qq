@@ -134,31 +134,21 @@ final class NeteaseAPI {
         id: Int,
         trackLimit: Int? = 100
     ) async throws -> Playlist {
-        let embeddedTrackCount = min(max(trackLimit ?? 100, 0), 100)
-        let response: PlaylistDetailResponse = try await client.eapi(
-            "/api/v6/playlist/detail",
-            data: ["id": id, "n": embeddedTrackCount, "s": 8]
+        // QQ 移植：cdinfo 一次取元数据与曲目（峰尖榜 / 公开歌单 / 我喜欢）。
+        let (qqPlaylist, qqSongs) = try await QQMusicService.shared.playlistDetail(
+            listID: id
         )
-        var playlist = response.playlist
-        guard !playlist.trackIDs.isEmpty else {
-            if let trackLimit,
-               playlist.tracks.count > trackLimit {
-                playlist.tracks = Array(
-                    playlist.tracks.prefix(max(trackLimit, 0))
-                )
-            }
-            return playlist
-        }
-
-        let requestedTrackIDs = if let trackLimit {
-            Array(playlist.trackIDs.prefix(max(trackLimit, 0)).map(\.id))
+        var playlist = QQMusicAdapter.playlist(qqPlaylist)
+        let mapped = qqSongs.map(QQMusicAdapter.song)
+        if let trackLimit {
+            playlist.tracks = Array(mapped.prefix(max(trackLimit, 0)))
         } else {
-            playlist.trackIDs.map(\.id)
+            playlist.tracks = mapped
         }
-        playlist.tracks = try await songDetailsCollection(
-            ids: requestedTrackIDs,
-            prefetched: playlist.tracks
-        )
+        playlist.trackIDs = playlist.tracks.map { TrackReference(id: $0.id) }
+        if playlist.trackCount == 0 {
+            playlist.trackCount = mapped.count
+        }
         return playlist
     }
 

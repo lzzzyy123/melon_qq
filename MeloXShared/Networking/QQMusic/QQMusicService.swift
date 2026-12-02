@@ -2200,6 +2200,59 @@ nonisolated final class QQMusicService {
         return try await playlistSongsUnlimited(listID: listID)
     }
 
+    /// 歌单 / 峰尖榜详情：单次 cdinfo 请求同时返回元数据（名称、封面、曲目数）
+    /// 与曲目列表；MeloX 门面的 `playlist(id:)` 用它保持详情页头部信息完整。
+    /// “我喜欢”占位 ID 走收藏通道；自建歌单（dirid 1..<200）由调用方持有
+    /// 元数据与 dirid，这里只负责公开歌单与榜单。
+    func playlistDetail(listID: Int) async throws -> (playlist: QQPlaylist, songs: [QQSong]) {
+        if listID == Self.qqLikedPlaylistID {
+            let songs = try await favoriteSongs(limit: 0)
+            return (
+                QQPlaylist(
+                    id: listID,
+                    name: "我的喜欢",
+                    coverURL: Self.qqLikedCoverURL,
+                    trackCount: songs.count
+                ),
+                songs
+            )
+        }
+        let qqAuth = currentAuth
+        let cookie = qqAuth.isLoggedIn ? qqAuth.playlistCookieHeader : ""
+        let loginUins = (qqAuth.isLoggedIn ? qqAuth.playlistIdentityCandidates : ["0"])
+            .reduce(into: [String]()) { result, value in
+                if !result.contains(value) { result.append(value) }
+            }
+        for loginUin in loginUins {
+            let detailURL = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&new_format=1&disstid=\(listID)&loginUin=\(loginUin)&hostUin=0&format=json&inCharset=utf-8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0"
+            if let detailJson = try? await get(detailURL, referer: "https://y.qq.com/n/yqq/playlist", cookie: cookie),
+               let cdlist = detailJson["cdlist"] as? [[String: Any]],
+               let head = cdlist.first {
+                let rawSongs = head["songlist"] as? [[String: Any]] ?? []
+                let songs = rawSongs.compactMap { item -> QQSong? in
+                    let raw = (item["track_info"] as? [String: Any]) ?? item
+                    return song(from: raw)
+                }
+                let name = Self.text(head["dissname"] ?? head["title"] ?? head["name"])
+                let count = Self.integerValue(head["songnum"] ?? head["total_song_num"])
+                if !name.isEmpty || !songs.isEmpty || count > 0 {
+                    return (
+                        QQPlaylist(
+                            id: listID,
+                            name: name,
+                            coverURL: Self.normalizedQQImageURL(head["logo"] ?? head["diss_cover"] ?? head["dir_pic_url"]),
+                            trackCount: count
+                        ),
+                        songs
+                    )
+                }
+            }
+        }
+        // 元数据拿不到时退化为纯曲目（调用方已展示进入时的元数据）。
+        let songs = try await playlistSongs(listID: listID)
+        return (QQPlaylist(id: listID, name: "", coverURL: nil, trackCount: songs.count), songs)
+    }
+
     private func playlistSongs(listID: Int, preferredCookie: String?, limit: Int) async throws -> [QQSong] {
         if listID == Self.qqLikedPlaylistID {
             return try await favoriteSongs(limit: limit)

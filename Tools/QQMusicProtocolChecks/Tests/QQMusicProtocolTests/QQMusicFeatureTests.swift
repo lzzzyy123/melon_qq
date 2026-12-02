@@ -189,6 +189,23 @@ private final class QQMusicFeatureFixture: URLProtocol, @unchecked Sendable {
             default: Issue.record("Unexpected RPC: \(method)")
             }
             object = ["code": 0, key: ["code": (rejected && method != "GetSession") || expired ? 1000 : 0, "data": data]]
+        } else if request.url!.path.contains("fcg_ucc_getcdinfo") {
+            // cdinfo 歌单/榜单详情：单请求同时给元数据与曲目。
+            object = ["cdlist": [[
+                "dissname": "Fixture 榜单",
+                "logo": "https://y.gtimg.cn/mediastyle/fixture_top.png",
+                "songnum": 2,
+                "songlist": [
+                    ["songid": 101, "songmid": "cdi-song-1", "songname": "Song One",
+                     "singer": [["name": "Singer A", "mid": "singer-a"]],
+                     "album": ["name": "Album A", "mid": "album-a"],
+                     "interval": 210, "file": ["media_mid": "MEDIA001"]],
+                    ["songid": 102, "songmid": "cdi-song-2", "songname": "Song Two",
+                     "singer": [["name": "Singer B", "mid": "singer-b"]],
+                     "album": ["name": "Album B", "mid": "album-b"],
+                     "interval": 180],
+                ]
+            ]]]
         } else {
             #expect(request.value(forHTTPHeaderField: "Cookie")?.contains("qqmusic_key=fixture-key") == true)
             let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -260,6 +277,16 @@ struct QQMusicFeatureTests {
         let list = try await api().createPlaylist(name: "A&B + 测试", isPrivate: isPrivate)
         #expect(list.id == 987654321 && list.name == "A&B + 测试")
         #expect(list.isOwned == true && list.isSubscribed == false)
+    }
+
+    @Test func playlistDetailReturnsMetadataAndSongsFromOneRequest() async throws {
+        let (playlist, songs) = try await api().playlistDetail(listID: 76543)
+        #expect(playlist.name == "Fixture 榜单")
+        #expect(playlist.trackCount == 2)
+        #expect(playlist.coverURL?.host == "y.gtimg.cn")
+        #expect(songs.map(\.qqMid) == ["cdi-song-1", "cdi-song-2"])
+        #expect(songs.first?.qqMediaMid == "MEDIA001")
+        #expect(songs.first?.qqAlbumMID == "album-a")
     }
 
     @Test func playlistWritesResolveDirectoryAndRejectUnownedTargets() async throws {
