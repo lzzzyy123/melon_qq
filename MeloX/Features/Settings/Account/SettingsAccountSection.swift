@@ -37,7 +37,7 @@ struct SettingsAccountSection: View {
             switch destination {
             case .neteaseLogin:
                 NavigationStack {
-                    NeteaseLoginView()
+                    QQMusicLoginView()
                 }
             }
         }

@@ -176,29 +176,10 @@ final class NeteaseAPI {
     }
 
     func subscribedAlbums(limit: Int = 2_000) async throws -> [Album] {
-        let path = "/api/album/sublist"
-        let data: [String: Any] = [
-            "limit": max(limit, 1),
-            "offset": 0,
-            "total": true,
-        ]
-        let response: SubscribedAlbumsResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/album_sublist.js.
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(
-                path,
-                data: data,
-                authenticated: true
-            )
-        }
-        try validate(responseCode: response.code, message: response.message)
-        return response.albums
+        // QQ 移植：QQ 音乐网页协议暂无“已收藏专辑”列表接口；歌手/专辑
+        // 订阅状态可单查（albumSubscribed(mid:)），列表聚合待后续接入。
+        return []
     }
-
     func artist(id: Int) async throws -> (Artist, [Song], [Album]) {
         let detail: ArtistDetailResponse = try await client.eapi("/api/v1/artist/\(id)")
         let albums: ArtistAlbumsResponse = try await client.eapi(
@@ -209,29 +190,9 @@ final class NeteaseAPI {
     }
 
     func subscribedArtists(limit: Int = 2_000) async throws -> [Artist] {
-        let path = "/api/artist/sublist"
-        let data: [String: Any] = [
-            "limit": max(limit, 1),
-            "offset": 0,
-            "total": true,
-        ]
-        let response: SubscribedArtistsResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/artist_sublist.js.
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(
-                path,
-                data: data,
-                authenticated: true
-            )
-        }
-        try validate(responseCode: response.code, message: response.message)
-        return response.artists
+        // QQ 移植：QQ 音乐网页协议暂无“已收藏歌手”列表接口；待后续接入。
+        return []
     }
-
     func setArtistFollowed(id: Int, isFollowed: Bool) async throws {
         let path = isFollowed ? "/api/artist/sub" : "/api/artist/unsub"
         let data: [String: Any] = [
@@ -255,31 +216,11 @@ final class NeteaseAPI {
     }
 
     func songDetails(ids: [Int]) async throws -> [Song] {
-        guard !ids.isEmpty else { return [] }
-        let songs = ids.map { ["id": $0] }
-        let songsData = try JSONSerialization.data(withJSONObject: songs)
-        guard let songsJSON = String(data: songsData, encoding: .utf8) else {
-            throw APIError.requestEncoding
-        }
-        let path = "/api/v3/song/detail"
-        let response: SongDetailResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/song_detail.js.
-            response = try await client.weapi(
-                path,
-                data: ["c": songsJSON]
-            )
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(
-                path,
-                data: ["c": songsJSON]
-            )
-        }
-        return response.songs
+        // QQ 移植：QQ 详情接口按 songmid 查询，纯 songid 无法反查；
+        // QQ 路径的曲目（搜索/歌单/收藏）均已在列表响应里携带完整字段，
+        // 无需二次详情刷新。本地/异源曲目保持原样。
+        return []
     }
-
     func songDetailsCollection(
         ids: [Int],
         prefetched: [Song] = []
@@ -344,6 +285,19 @@ final class NeteaseAPI {
         offset: Int,
         limit: Int = 100
     ) async throws -> SongCollectionPage {
+        // QQ 移植：收藏路径命中缓存时直接分页供给。
+        if ids.contains(where: { qqFavoriteSongsByID[$0] != nil }) {
+            let start = min(max(offset, 0), ids.count)
+            let end = min(start + min(max(limit, 1), 100), ids.count)
+            let pageIDs = Array(ids[start..<end])
+            let songs = pageIDs.compactMap { qqFavoriteSongsByID[$0] }
+                .map(QQMusicAdapter.song)
+            return SongCollectionPage(
+                songs: songs,
+                nextOffset: end,
+                totalCount: ids.count
+            )
+        }
         let start = min(max(offset, 0), ids.count)
         let end = min(start + min(max(limit, 1), 100), ids.count)
         let pageIDs = Array(ids[start..<end])
@@ -741,105 +695,53 @@ final class NeteaseAPI {
     }
 
     func accountProfile() async throws -> AccountProfile {
-        do {
-            let response: AccountResponse = try await client.eapi(
-                "/api/w/nuser/account/get",
-                authenticated: true
-            )
-            guard response.code == 200, let profile = response.profile else {
-                throw APIError.notLoggedIn
-            }
-            return profile
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            // 兼容旧账号接口；部分账号在 login_status 的 eapi 传输下
-            // 只返回空 profile，仍应继续尝试原账号接口。
-            let response: AccountResponse = try await client.eapi(
-                "/api/nuser/account/get",
-                authenticated: true
-            )
-            guard response.code == 200, let profile = response.profile else {
-                throw APIError.notLoggedIn
-            }
-            return profile
-        }
-    }
-
-    func userDetail(userID: Int) async throws -> AccountDetail {
-        let response: AccountDetailResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/user_detail.js.
-            response = try await client.weapi(
-                "/api/v1/user/detail/\(userID)"
-            )
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // Mirrors user_detail_new.js when the original weapi transport
-            // yields an HTTP 200 empty response through CFNetwork.
-            response = try await client.eapi(
-                "/api/w/v1/user/detail/\(userID)",
-                data: ["all": "true", "userId": userID],
-                authenticated: true
-            )
-        }
-        try validate(responseCode: response.code, message: response.message)
-        guard let profile = response.profile else {
-            throw APIError.invalidResponse
-        }
-        return AccountDetail(
-            profile: profile,
-            level: response.level ?? 0,
-            listenSongs: response.listenSongs ?? 0,
-            createDays: response.createDays
+        // QQ 移植：昵称/头像走 GetHomepageHeader；id 取登录态 uin。
+        let auth = QQMusicAuthStore.shared
+        guard auth.isLoggedIn else { throw APIError.notLoggedIn }
+        let header = try await QQMusicService.shared.loginProfileHeader()
+        let uin = Int(auth.uin) ?? 0
+        let playlists = (try? await QQMusicService.shared.userPlaylists(uin: auth.uin)) ?? []
+        return AccountProfile(
+            id: uin,
+            nickname: header.name,
+            avatarURLString: header.avatar,
+            backgroundURLString: nil,
+            signature: nil,
+            follows: nil,
+            followeds: nil,
+            eventCount: nil,
+            playlistCount: playlists.count,
+            playlistBeSubscribedCount: nil
         )
     }
 
+    func userDetail(userID: Int) async throws -> AccountDetail {
+        // QQ 移植：QQ 无独立扩展资料接口；level/listenSongs 无对应数据。
+        let profile = try await accountProfile()
+        return AccountDetail(profile: profile, level: 0, listenSongs: 0, createDays: nil)
+    }
     func likedSongIDs(
         userID: Int,
         likedPlaylistID: Int? = nil
     ) async throws -> [Int] {
-        if let likedPlaylistID {
-            do {
-                // Only request playlist metadata and ordered track IDs here.
-                // Song details are fetched page by page by LibraryStore.
-                let likedPlaylist = try await playlist(
-                    id: likedPlaylistID,
-                    trackLimit: 0
-                )
-                if !likedPlaylist.trackIDs.isEmpty
-                    || likedPlaylist.trackCount == 0 {
-                    return likedPlaylist.trackIDs.map(\.id)
-                }
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // 喜欢歌单详情不可用时，再回退到喜欢歌曲 ID 接口。
-            }
-        }
-
-        // `likelist` does not opt into weapi in the reference module. With
-        // encryption enabled it therefore uses eapi.
-        let response: LikedSongsResponse = try await client.eapi(
-            "/api/song/like/get",
-            data: ["uid": userID],
-            authenticated: true
+        // QQ 移植：收藏歌曲按 songid 集合返回；完整 QQSong 就地缓存，
+        // 供 songDetailsPage 分页供给（QQ 无 songid 批量详情接口）。
+        guard QQMusicAuthStore.shared.isLoggedIn else { return [] }
+        let songs = try await QQMusicService.shared.favoriteSongs(limit: 0)
+        qqFavoriteSongsByID = Dictionary(
+            uniqueKeysWithValues: songs.map { ($0.id, $0) }
         )
-        try validate(responseCode: response.code)
-        return response.ids
+        return songs.map(\.id)
     }
 
+    /// QQ 收藏曲目缓存（likedSongIDs 全量拉取，songDetailsPage 分页消费）。
+    private var qqFavoriteSongsByID: [Int: QQSong] = [:]
     func userPlaylists(userID: Int, limit: Int = 2_000) async throws -> [Playlist] {
-        // YesPlayMusic intentionally asks for at most 2,000 playlists in one
-        // request. Paging this route caused later empty responses to discard an
-        // otherwise valid first page.
-        // The reference module selects weapi for this route. NetEase returns
-        // HTTP 200 with an empty body to CFNetwork weapi requests, while the
-        // same original route over its supported eapi transport returns JSON.
-        return try await userPlaylistPage(userID: userID, limit: limit, offset: 0).playlist
+        // QQ 移植：自建 + 收藏歌单（含“我喜欢”占位）。
+        let uin = String(userID)
+        return try await QQMusicService.shared.userPlaylists(uin: uin)
+            .map(QQMusicAdapter.playlist)
     }
-
     func recentSongs(limit: Int = 100) async throws -> [Song] {
         let path = "/api/play-record/song/list"
         let data: [String: Any] = ["limit": limit]
@@ -1043,20 +945,17 @@ final class NeteaseAPI {
         try validate(responseCode: response.code, message: response.message)
     }
 
-    func setSongLiked(id: Int, isLiked: Bool) async throws {
-        let response: APIStatusResponse = try await client.eapi(
-            "/api/radio/like",
-            data: [
-                "alg": "itembased",
-                "trackId": id,
-                "like": isLiked,
-                "time": "3",
-            ],
-            authenticated: true
+    func setSongLiked(song: Song, isLiked: Bool) async throws {
+        // QQ 移植：收藏走 201 收藏夹；songmid 缺失时（本地/异源曲目）拒绝。
+        guard let songmid = song.qqMid else {
+            throw APIError.noPlayableSource
+        }
+        try await QQMusicService.shared.like(
+            songID: song.id,
+            songmid: songmid,
+            liked: isLiked
         )
-        try validate(responseCode: response.code, message: response.message)
     }
-
     func setPlaylistSubscribed(id: Int, isSubscribed: Bool) async throws {
         var data: [String: Any] = ["id": id]
         if isSubscribed {

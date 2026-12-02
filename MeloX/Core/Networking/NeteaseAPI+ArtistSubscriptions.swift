@@ -2,29 +2,9 @@ import Foundation
 
 extension NeteaseAPI {
     func subscribedArtists(limit: Int = 2_000) async throws -> [Artist] {
-        let path = "/api/artist/sublist"
-        let data: [String: Any] = [
-            "limit": max(limit, 1),
-            "offset": 0,
-            "total": true,
-        ]
-        let response: SubscribedArtistsResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/artist_sublist.js.
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(
-                path,
-                data: data,
-                authenticated: true
-            )
-        }
-        try validate(responseCode: response.code, message: response.message)
-        return response.artists
+        // QQ 移植：QQ 音乐网页协议暂无“已收藏歌手”列表接口；待后续接入。
+        return []
     }
-
     func setArtistFollowed(id: Int, isFollowed: Bool) async throws {
         let path = isFollowed ? "/api/artist/sub" : "/api/artist/unsub"
         let data: [String: Any] = [

@@ -18,7 +18,7 @@ func makeArtworkURL(from source: String?, dimension: Int = 1_024) -> URL? {
     // 尺寸标记（如 T002R300x300M000{mid}.jpg），追加网易云 ?param= 会被
     // 图片服务拒绝：路径与查询保持原样，仅强制 https。
     if let host = components.host?.lowercased(),
-       host.hasSuffix("gtimg.cn") || host.hasSuffix(".qq.com") || host.hasPrefix("imgcache.") {
+       host.hasSuffix("gtimg.cn") || host.hasSuffix(".qq.com") || host.hasSuffix("qlogo.cn") || host.hasPrefix("imgcache.") {
         return components.url
     }
     // 分类歌单的 coverImgUrl 常带有多段 imageView / watermark 查询参数，

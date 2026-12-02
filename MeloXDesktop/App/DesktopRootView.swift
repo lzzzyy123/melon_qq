@@ -281,7 +281,7 @@ private struct DesktopSheetView: View {
         case .account:
             DesktopAccountView()
         case .login:
-            DesktopLoginView()
+            DesktopQQMusicLoginView()
         case .recognition:
             DesktopSongRecognitionView()
         case .listenTogether:

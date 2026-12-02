@@ -486,7 +486,7 @@ final class LibraryStore {
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                try await self.api.setSongLiked(id: song.id, isLiked: !wasLiked)
+                try await self.api.setSongLiked(song: song, isLiked: !wasLiked)
             } catch {
                 self.setLocalSong(song, isLiked: wasLiked)
                 self.operationErrorMessage = error.localizedDescription

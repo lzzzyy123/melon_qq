@@ -72,7 +72,7 @@ struct DesktopOnboardingDialog: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .interactiveDismissDisabled()
         .sheet(isPresented: $showsLogin) {
-            DesktopLoginView()
+            DesktopQQMusicLoginView()
                 .environment(model)
         }
     }

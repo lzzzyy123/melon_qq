@@ -117,7 +117,7 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $showsLogin) {
             NavigationStack {
-                NeteaseLoginView()
+                QQMusicLoginView()
             }
         }
         .task(id: settings.cookie) {
