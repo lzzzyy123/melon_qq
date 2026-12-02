@@ -1227,7 +1227,9 @@ final class PlayerStore {
                 if let cachedDetailedSong {
                     return try await api.playbackSource(for: cachedDetailedSong)
                 }
-                return try await api.playbackSource(id: song.id)
+                // QQ 移植：队列中的 Song 自带 qqMid 时直接按曲目解析
+                // （QQ 的 vkey 需要 songmid，纯数字 id 无法解析）。
+                return try await api.playbackSource(for: song)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -1249,6 +1251,14 @@ final class PlayerStore {
                 return true
             case .server, .requestEncoding, .notLoggedIn:
                 return false
+            }
+        }
+        // QQ 移植：网络类传输错误可重试；确定性拒绝（登录/版权）重试无益。
+        if let qqError = error as? QQRequestError {
+            switch qqError {
+            case .network: return true
+            case .httpStatus: return true
+            case .decoding, .unknown, .needLogin, .missingTrack: return false
             }
         }
         return error is URLError

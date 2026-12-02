@@ -87,29 +87,51 @@ final class NeteaseAPI {
     }
 
     func recommendedPlaylists(limit: Int = 10) async throws -> [Playlist] {
-        let response: PersonalizedResponse = try await client.eapi(
-            "/api/personalized/playlist",
-            data: ["limit": limit, "total": true, "n": 1_000]
-        )
-        return response.result
+        // QQ 移植：musicu.fcg 每日推荐歌单（playlist.fusion 接口）。
+        try await QQMusicService.shared.discoveryPlaylists(limit: limit)
+            .map(QQMusicAdapter.playlist)
     }
 
     func newAlbums(limit: Int = 10, area: String? = nil) async throws -> [Album] {
-        let response: NewAlbumsResponse = try await client.eapi(
-            "/api/album/new",
-            data: ["limit": limit, "offset": 0, "total": true, "area": area ?? settings.musicArea]
+        // QQ 移植：newalbum.NewAlbumServer；area 字符串转 QQ 数字分区码。
+        try await QQMusicService.shared.newAlbums(
+            area: Self.qqAlbumAreaCode(area ?? settings.musicArea),
+            limit: limit,
+            offset: 0
         )
-        return response.albums
+        .map(QQMusicAdapter.album)
+    }
+
+    /// MeloX 地区串（ALL/ZH/EA/KR/JP…）→ QQ 新碟 area 码
+    /// （0 全部 / 1 内地 / 2 港台 / 3 欧美 / 4 日韩）。
+    nonisolated private static func qqAlbumAreaCode(_ area: String) -> Int {
+        switch area.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "ZH", "CN": return 1
+        case "HK", "TW": return 2
+        case "EA": return 3
+        case "KR", "JP": return 4
+        default: return 0
+        }
     }
 
     func toplists() async throws -> [Playlist] {
-        let response: ToplistsResponse = try await client.eapi("/api/toplist")
-        return response.list
+        // QQ 移植：峰尖榜总览；toplistType 置为 "QQ" 使 isOfficialToplist 成立。
+        try await QQMusicService.shared.topLists().map { top in
+            Playlist(
+                id: top.id,
+                name: top.name,
+                coverURLString: top.coverURL?.absoluteString,
+                playlistDescription: top.topSongNames.joined(separator: "、"),
+                trackCount: 0,
+                updateFrequency: top.subTitle,
+                toplistType: "QQ"
+            )
+        }
     }
 
     func topArtists() async throws -> [Artist] {
-        let response: ArtistToplistResponse = try await client.eapi("/api/toplist/artist")
-        return response.list.artists
+        // QQ 移植：musicu 热门歌手榜。
+        try await QQMusicService.shared.singers(limit: 30).map(QQMusicAdapter.artist)
     }
 
     func playlists(category: String, offset: Int = 0, limit: Int = 50) async throws -> [Playlist] {
@@ -374,11 +396,40 @@ final class NeteaseAPI {
     }
 
     func playbackSource(for song: Song) async throws -> PlaybackSource {
-        try await playbackSource(
+        // QQ 移植：带 songmid 的曲目走 vkey（会员档位与降档由协议层处理）。
+        if let songmid = song.qqMid {
+            return try await qqPlaybackSource(
+                songmid: songmid,
+                mediaMid: song.qqMediaMid,
+                quality: playbackQuality
+            )
+        }
+        return try await playbackSource(
             id: song.id,
             quality: playbackQuality,
             availability: song.audioAvailability
         )
+    }
+
+    /// QQ vkey 播放地址（对齐 Coda：refusal 直接抛出，由播放层展示原因）。
+    private func qqPlaybackSource(
+        songmid: String,
+        mediaMid: String?,
+        quality: MusicQuality
+    ) async throws -> PlaybackSource {
+        let answer = try await QQMusicService.shared.playback(
+            songmid: songmid,
+            mediaMid: mediaMid,
+            quality: QQMusicAdapter.qqQuality(for: quality)
+        )
+        guard let result = answer.result,
+              let source = QQMusicAdapter.playbackSource(from: result) else {
+            if let refusal = answer.refusal {
+                throw refusal
+            }
+            throw APIError.noPlayableSource
+        }
+        return source
     }
 
     private func playbackSource(
@@ -520,17 +571,41 @@ final class NeteaseAPI {
     }
 
     func search(_ keywords: String, kind: SearchKind, limit: Int = 30) async throws -> SearchPayload {
-        let response: SearchResponse = try await client.eapi(
-            "/api/search/get",
-            data: ["s": keywords, "type": kind.rawValue, "limit": limit, "offset": 0]
-        )
-        return response.result ?? SearchPayload(
-            songs: nil,
-            albums: nil,
-            artists: nil,
-            playlists: nil,
-            podcasts: nil
-        )
+        // QQ 移植：soso 搜索按类型分路；QQ 无播客搜索。
+        let qq = QQMusicService.shared
+        switch kind {
+        case .songs:
+            return SearchPayload(
+                songs: try await qq.searchSongs(keyword: keywords, limit: limit).map(QQMusicAdapter.song),
+                albums: nil, artists: nil, playlists: nil, podcasts: nil
+            )
+        case .albums:
+            return SearchPayload(
+                songs: nil,
+                albums: try await qq.searchAlbums(keyword: keywords, limit: limit).map(QQMusicAdapter.album),
+                artists: nil, playlists: nil, podcasts: nil
+            )
+        case .artists:
+            return SearchPayload(
+                songs: nil, albums: nil,
+                artists: try await qq.searchArtists(keyword: keywords, limit: limit).map(QQMusicAdapter.artist),
+                playlists: nil, podcasts: nil
+            )
+        case .playlists:
+            let page = try await qq.catalogSearch(
+                keyword: keywords,
+                type: .playlists,
+                limit: limit,
+                offset: 0
+            )
+            return SearchPayload(
+                songs: nil, albums: nil, artists: nil,
+                playlists: page.playlists.map(QQMusicAdapter.playlist),
+                podcasts: nil
+            )
+        case .podcasts:
+            return SearchPayload(songs: nil, albums: nil, artists: nil, playlists: nil, podcasts: nil)
+        }
     }
 
     func dailySongs(afresh: Bool = false) async throws -> [Song] {

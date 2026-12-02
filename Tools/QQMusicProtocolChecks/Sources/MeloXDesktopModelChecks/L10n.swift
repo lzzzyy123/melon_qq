@@ -1,0 +1,1 @@
+../../../../MeloXLocalization/L10n.swift

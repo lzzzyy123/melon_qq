@@ -1,0 +1,1 @@
+../../../../MeloXDesktop/Core/Networking/QQMusic/QQMusicAdapter.swift

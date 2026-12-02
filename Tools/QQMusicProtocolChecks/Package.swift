@@ -44,6 +44,19 @@ let package = Package(
             path: "Sources/QQMusicProtocol",
             swiftSettings: appMirrorSettings
         ),
+        // iOS 树“模型 + 适配器 + 协议层”群组编译验证（无 Xcode 环境下的
+        // 类型检查：QQMusicAdapter 对真实模型构造点的签名一致性等）。
+        .target(
+            name: "MeloXIOSModelChecks",
+            path: "Sources/MeloXIOSModelChecks",
+            swiftSettings: appMirrorSettings
+        ),
+        // Desktop 树的同款群组验证（两棵树的模型定义存在分叉）。
+        .target(
+            name: "MeloXDesktopModelChecks",
+            path: "Sources/MeloXDesktopModelChecks",
+            swiftSettings: appMirrorSettings
+        ),
         .testTarget(
             name: "QQMusicProtocolTests",
             dependencies: ["QQMusicProtocol"],

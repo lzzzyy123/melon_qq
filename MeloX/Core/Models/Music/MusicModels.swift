@@ -14,6 +14,13 @@ nonisolated func makeArtworkURL(from source: String?, dimension: Int = 1_024) ->
     if components.scheme?.lowercased() == "http" {
         components.scheme = "https"
     }
+    // QQ 音乐图片域名（y.gtimg.cn / imgcache.qq.com 等）的模板 URL 已含
+    // 尺寸标记（如 T002R300x300M000{mid}.jpg），追加网易云 ?param= 会被
+    // 图片服务拒绝：路径与查询保持原样，仅强制 https。
+    if let host = components.host?.lowercased(),
+       host.hasSuffix("gtimg.cn") || host.hasSuffix(".qq.com") || host.hasPrefix("imgcache.") {
+        return components.url
+    }
     // 分类歌单的 coverImgUrl 常带有多段 imageView / watermark 查询参数，
     // 再追加 param 会让网易云图片服务拒绝处理。路径本身就是原始封面，
     // 统一移除服务端返回的处理链后请求固定尺寸即可。
@@ -55,6 +62,8 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
     let musicSize: Int?
     let albumSize: Int?
     let mvSize: Int?
+    /// QQ 音乐 singermid（QQ 歌手；非 QQ 歌手为 nil）。
+    let qqMid: String?
 
     var artworkURL: URL? {
         // 与参考项目一致，歌手头像优先使用正方形的 img1v1Url。
@@ -70,6 +79,7 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         case id, name, alias, picUrl, img1v1Url
         case isFollowed = "followed"
         case briefDesc, musicSize, albumSize, mvSize
+        case qqMid = "_meloxQQMid"
     }
 
     init(
@@ -82,7 +92,8 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         briefDesc: String? = nil,
         musicSize: Int? = nil,
         albumSize: Int? = nil,
-        mvSize: Int? = nil
+        mvSize: Int? = nil,
+        qqMid: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -94,6 +105,7 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         self.musicSize = musicSize
         self.albumSize = albumSize
         self.mvSize = mvSize
+        self.qqMid = qqMid
     }
 
     init(from decoder: Decoder) throws {
@@ -112,6 +124,7 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         musicSize = try container.decodeIfPresent(Int.self, forKey: .musicSize)
         albumSize = try container.decodeIfPresent(Int.self, forKey: .albumSize)
         mvSize = try container.decodeIfPresent(Int.self, forKey: .mvSize)
+        qqMid = try container.decodeIfPresent(String.self, forKey: .qqMid)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -126,6 +139,7 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         try container.encodeIfPresent(musicSize, forKey: .musicSize)
         try container.encodeIfPresent(albumSize, forKey: .albumSize)
         try container.encodeIfPresent(mvSize, forKey: .mvSize)
+        try container.encodeIfPresent(qqMid, forKey: .qqMid)
     }
 }
 
@@ -139,6 +153,8 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
     let size: Int?
     let type: String?
     let albumDescription: String?
+    /// QQ 音乐 albummid（QQ 专辑；非 QQ 专辑为 nil）。
+    let qqMid: String?
 
     var artworkURL: URL? {
         makeArtworkURL(from: picURL)
@@ -156,6 +172,7 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
         case id, name, picUrl, blurPicUrl, artists, artist
         case pic, picStr = "pic_str", picId, picIdStr = "picId_str"
         case publishTime, size, type, description
+        case qqMid = "_meloxQQMid"
     }
 
     init(
@@ -167,7 +184,8 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
         publishTime: Double? = nil,
         size: Int? = nil,
         type: String? = nil,
-        albumDescription: String? = nil
+        albumDescription: String? = nil,
+        qqMid: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -178,6 +196,7 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
         self.size = size
         self.type = type
         self.albumDescription = albumDescription
+        self.qqMid = qqMid
     }
 
     init(from decoder: Decoder) throws {
@@ -199,6 +218,7 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
         size = try container.decodeIfPresent(Int.self, forKey: .size)
         type = try container.decodeIfPresent(String.self, forKey: .type)
         albumDescription = try container.decodeIfPresent(String.self, forKey: .description)
+        qqMid = try container.decodeIfPresent(String.self, forKey: .qqMid)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -212,6 +232,7 @@ nonisolated struct Album: Codable, Hashable, Identifiable {
         try container.encodeIfPresent(size, forKey: .size)
         try container.encodeIfPresent(type, forKey: .type)
         try container.encodeIfPresent(albumDescription, forKey: .description)
+        try container.encodeIfPresent(qqMid, forKey: .qqMid)
     }
 
     private static func decodePicID(
@@ -250,6 +271,10 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
     let publishTime: Double?
     let copyright: Int?
     let musicVideoID: Int?
+    /// QQ 音乐 songmid（QQ 曲目取播放地址与歌词的主键；非 QQ 曲目为 nil）。
+    let qqMid: String?
+    /// QQ 音乐媒体文件 media_mid；与 songmid 可能不同，取 vkey 时优先使用。
+    let qqMediaMid: String?
     let musicSource: MusicSourceTrackID?
     let podcastMetadata: PodcastPlaybackMetadata?
     let audioAvailability: SongAudioAvailability
@@ -276,6 +301,8 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         case popularity = "pop"
         case publishTime, copyright
         case musicVideoID = "mv"
+        case qqMid = "_meloxQQMid"
+        case qqMediaMid = "_meloxQQMediaMid"
         case musicSource = "_meloxMusicSource"
         case podcastMetadata = "_meloxPodcastMetadata"
     }
@@ -294,6 +321,8 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         publishTime: Double? = nil,
         copyright: Int? = nil,
         musicVideoID: Int? = nil,
+        qqMid: String? = nil,
+        qqMediaMid: String? = nil,
         musicSource: MusicSourceTrackID? = nil,
         podcastMetadata: PodcastPlaybackMetadata? = nil,
         audioAvailability: SongAudioAvailability = .unknown
@@ -311,6 +340,8 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         self.publishTime = publishTime
         self.copyright = copyright
         self.musicVideoID = musicVideoID
+        self.qqMid = qqMid
+        self.qqMediaMid = qqMediaMid
         self.musicSource = musicSource
         self.podcastMetadata = podcastMetadata
         self.audioAvailability = audioAvailability
@@ -337,6 +368,8 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         publishTime = try container.decodeIfPresent(Double.self, forKey: .publishTime)
         copyright = try container.decodeIfPresent(Int.self, forKey: .copyright)
         musicVideoID = try container.decodeIfPresent(Int.self, forKey: .musicVideoID)
+        qqMid = try container.decodeIfPresent(String.self, forKey: .qqMid)
+        qqMediaMid = try container.decodeIfPresent(String.self, forKey: .qqMediaMid)
         musicSource = try container.decodeIfPresent(MusicSourceTrackID.self, forKey: .musicSource)
         podcastMetadata = try container.decodeIfPresent(
             PodcastPlaybackMetadata.self,
@@ -360,6 +393,8 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         try container.encodeIfPresent(publishTime, forKey: .publishTime)
         try container.encodeIfPresent(copyright, forKey: .copyright)
         try container.encodeIfPresent(musicVideoID, forKey: .musicVideoID)
+        try container.encodeIfPresent(qqMid, forKey: .qqMid)
+        try container.encodeIfPresent(qqMediaMid, forKey: .qqMediaMid)
         try container.encodeIfPresent(
             podcastMetadata,
             forKey: .podcastMetadata
@@ -412,6 +447,8 @@ struct Playlist: Codable, Hashable, Identifiable {
     var tracks: [Song]
     var trackIDs: [TrackReference]
     let subscribed: Bool
+    /// QQ 音乐自建歌单 dirid（写操作必需；非 QQ 歌单为 nil）。
+    var qqDirectoryID: Int?
 
     var artworkURL: URL? {
         makeArtworkURL(from: coverURLString)
@@ -434,6 +471,7 @@ struct Playlist: Codable, Hashable, Identifiable {
         case id, name, coverImgUrl, picUrl, description, trackCount, playCount
         case updateFrequency, copywriter, creator, tracks, trackIds, subscribed
         case toplistType = "ToplistType"
+        case qqDirectoryID = "_meloxQQDirectoryID"
     }
 
     init(
@@ -449,7 +487,8 @@ struct Playlist: Codable, Hashable, Identifiable {
         creator: UserSummary? = nil,
         tracks: [Song] = [],
         trackIDs: [TrackReference] = [],
-        subscribed: Bool = false
+        subscribed: Bool = false,
+        qqDirectoryID: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -464,6 +503,7 @@ struct Playlist: Codable, Hashable, Identifiable {
         self.tracks = tracks
         self.trackIDs = trackIDs
         self.subscribed = subscribed
+        self.qqDirectoryID = qqDirectoryID
     }
 
     init(from decoder: Decoder) throws {
@@ -483,6 +523,7 @@ struct Playlist: Codable, Hashable, Identifiable {
         tracks = try container.decodeIfPresent([Song].self, forKey: .tracks) ?? []
         trackIDs = try container.decodeIfPresent([TrackReference].self, forKey: .trackIds) ?? []
         subscribed = try container.decodeIfPresent(Bool.self, forKey: .subscribed) ?? false
+        qqDirectoryID = try container.decodeIfPresent(Int.self, forKey: .qqDirectoryID)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -500,6 +541,7 @@ struct Playlist: Codable, Hashable, Identifiable {
         try container.encode(tracks, forKey: .tracks)
         try container.encode(trackIDs, forKey: .trackIds)
         try container.encode(subscribed, forKey: .subscribed)
+        try container.encodeIfPresent(qqDirectoryID, forKey: .qqDirectoryID)
     }
 }
 

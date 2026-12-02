@@ -1077,10 +1077,9 @@ final class PlayerStore {
                     for: cachedDetailedSong
                 )
             } else {
-                // A list response can contain only part of the quality
-                // metadata. Let the v1 source endpoint try the requested
-                // level while song details resolve in parallel.
-                source = try await api.playbackSource(id: song.id)
+                // QQ 移植：队列中的 Song 自带 qqMid 时直接按曲目解析
+                // （QQ 的 vkey 需要 songmid，纯数字 id 无法解析）。
+                source = try await api.playbackSource(for: song)
             }
             guard generation == loadGeneration, currentSong?.id == song.id else { return }
             isResolvingSource = false
