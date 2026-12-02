@@ -59,21 +59,5 @@ extension NeteaseAPI {
             .map(QQMusicAdapter.song)
     }
 
-    private func homeCompatibleWeapi<Response: Decodable>(
-        _ path: String,
-        data: [String: Any]
-    ) async throws -> Response {
-        do {
-            return try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            return try await client.eapi(
-                path,
-                data: data,
-                authenticated: true
-            )
-        }
-    }
 
 }
