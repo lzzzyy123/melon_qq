@@ -37,9 +37,10 @@ enum ContentFeature: String, CaseIterable, Identifiable {
     }
 
     static var availableCases: [ContentFeature] {
-        // QQ 音乐数据源裁剪：播客与云盘为网易云专属能力，摘除后
+        // QQ 音乐数据源裁剪：播客为网易云专属能力，摘除后
         // DesktopSection.requiredContentFeature 相关入口联动隐藏。
-        allCases.filter { $0 != .podcasts && $0 != .cloudMusic }
+        // 云盘已接 QQ 微云（GetMatchAudio 匹配列表），保留入口。
+        allCases.filter { $0 != .podcasts }
     }
 }
 

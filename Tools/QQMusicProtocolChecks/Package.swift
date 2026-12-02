@@ -57,6 +57,14 @@ let package = Package(
             path: "Sources/MeloXDesktopModelChecks",
             swiftSettings: appMirrorSettings
         ),
+        // 适配器映射测试：iOS 群组（真实模型 + 协议层同模块）。
+        .testTarget(
+            name: "MeloXAdapterTests",
+            dependencies: ["MeloXIOSModelChecks"],
+            path: "Tests/MeloXAdapterTests",
+            swiftSettings: appMirrorSettings + cltTestingSwiftSettings,
+            linkerSettings: cltTestingLinkerSettings
+        ),
         .testTarget(
             name: "QQMusicProtocolTests",
             dependencies: ["QQMusicProtocol"],
