@@ -150,3 +150,36 @@ private extension KeyedDecodingContainer {
         }
     }
 }
+
+
+// MARK: - QQ 移植：程序化构造器
+
+extension CloudSong {
+    init(
+        songID: Int,
+        songName: String,
+        artist: String,
+        album: String,
+        song: Song
+    ) {
+        self.songID = songID
+        self.songName = songName
+        self.artist = artist
+        self.album = album
+        self.fileSize = 0
+        self.bitrate = 0
+        self.addTime = 0
+        self.simpleSong = song
+    }
+}
+
+extension CloudMusicPage {
+    init(data: [CloudSong]) {
+        code = 200
+        self.data = data
+        count = data.count
+        size = 0
+        maxSize = 0
+        hasMore = false
+    }
+}

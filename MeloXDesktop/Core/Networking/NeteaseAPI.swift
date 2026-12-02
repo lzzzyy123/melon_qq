@@ -171,21 +171,20 @@ final class NeteaseAPI {
     }
 
     func albumSubscriptionStatus(id: Int) async throws -> Bool {
-        let response: AlbumDynamicResponse = try await client.weapi(
-            "/api/album/detail/dynamic",
-            data: ["id": id]
-        )
-        try validate(responseCode: response.code)
-        return response.isSub ?? false
+        // QQ 移植：IsAlbumFan（专辑 mid 由注册表回查）。
+        guard let album = qqAlbumsByStableID[id] else { return false }
+        return try await QQMusicService.shared.albumSubscribed(mid: album.id)
     }
 
     func setAlbumSubscribed(id: Int, isSubscribed: Bool) async throws {
-        let path = isSubscribed ? "/api/album/sub" : "/api/album/unsub"
-        let response: APIStatusResponse = try await client.weapi(
-            path,
-            data: ["id": id]
+        // QQ 移植：FavAlbum / CancelFavAlbum（mid 由注册表回查）。
+        guard let album = qqAlbumsByStableID[id] else {
+            throw APIError.invalidResponse
+        }
+        try await QQMusicService.shared.subscribeAlbum(
+            mid: album.id,
+            subscribe: isSubscribed
         )
-        try validate(responseCode: response.code, message: response.message)
     }
 
     func subscribedAlbums(limit: Int = 2_000) async throws -> [Album] {
@@ -517,6 +516,14 @@ final class NeteaseAPI {
         for song: Song,
         quality: MusicQuality
     ) async throws -> PlaybackSource {
+        // QQ 移植：下载地址与播放同源（vkey）；音质与降档由协议层处理。
+        if let songmid = song.qqMid {
+            return try await qqPlaybackSource(
+                songmid: songmid,
+                mediaMid: song.qqMediaMid,
+                quality: quality
+            )
+        }
         do {
             for candidate in quality.playbackCandidates(
                 for: song.audioAvailability
@@ -765,132 +772,34 @@ final class NeteaseAPI {
     }
 
     func cloudSongs(limit: Int = 200, offset: Int = 0) async throws -> CloudMusicPage {
-        let path = "/api/v1/cloud/get"
-        let data: [String: Any] = ["limit": limit, "offset": offset]
-        let response: CloudMusicPage
-        do {
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // This authenticated weapi route can return HTTP 200 with an empty
-            // body to CFNetwork. Keep the original route and parameters and
-            // use its supported eapi transport, matching the other library
-            // compatibility fallbacks in this client.
-            response = try await client.eapi(path, data: data, authenticated: true)
-        }
-        try validate(responseCode: response.code)
-        return response
+        // QQ 移植：微云匹配音频（GetMatchAudio）；删除/上传未随协议层
+        // 移植（WeiyunMusic 写接口），对应方法返回不支持错误。
+        let entries = try await QQMusicService.shared.cloudEntries()
+        let songs = entries.dropFirst(max(offset, 0))
+            .prefix(max(limit, 0))
+            .compactMap { entry -> CloudSong? in
+                guard let qq = entry.song else { return nil }
+                return CloudSong(
+                    songID: qq.id,
+                    songName: qq.name,
+                    artist: qq.artists,
+                    album: qq.album,
+                    song: QQMusicAdapter.song(qq)
+                )
+            }
+        return CloudMusicPage(data: Array(songs))
     }
 
     func deleteCloudSong(id: Int) async throws {
-        let path = "/api/cloud/del"
-        let data: [String: Any] = ["songIds": [id]]
-        let response: APIStatusResponse
-        do {
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(path, data: data, authenticated: true)
-        }
-        try validate(responseCode: response.code, message: response.message)
+        // QQ 移植：微云删除写接口未随协议层移植。
+        _ = id
+        throw APIError.invalidResponse
     }
 
     func uploadCloudSong(fileAt url: URL) async throws {
-        let file = try await CloudUploadFile.prepare(from: url)
-        let bitrate = 999_000
-
-        // Mirrors @neteaseapireborn/api/module/cloud.js: the upload check and
-        // metadata registration use the default eapi transport.
-        let check: CloudUploadCheckResponse = try await client.eapi(
-            "/api/cloud/upload/check",
-            data: [
-                "bitrate": String(bitrate),
-                "ext": "",
-                "length": file.size,
-                "md5": file.md5,
-                "songId": "0",
-                "version": 1,
-            ],
-            authenticated: true
-        )
-        try validate(responseCode: check.code, message: check.message)
-
-        let metadataToken: CloudNOSTokenResponse = try await client.eapi(
-            "/api/nos/token/alloc",
-            data: [
-                "bucket": "",
-                "ext": file.fileExtension,
-                "filename": file.normalizedStem,
-                "local": false,
-                "nos_product": 3,
-                "type": "audio",
-                "md5": file.md5,
-            ],
-            authenticated: true
-        )
-        try validate(responseCode: metadataToken.code, message: metadataToken.message)
-
-        if check.needUpload {
-            let bucket = "jd-musicrep-privatecloud-audio-public"
-            // songUpload.js deliberately obtains a separate weapi token for
-            // the NOS transfer while retaining the eapi resourceId above.
-            let tokenPath = "/api/nos/token/alloc"
-            let tokenData: [String: Any] = [
-                "bucket": bucket,
-                "ext": file.fileExtension,
-                "filename": file.normalizedStem,
-                "local": false,
-                "nos_product": 3,
-                "type": "audio",
-                "md5": file.md5,
-            ]
-            let uploadToken: CloudNOSTokenResponse
-            do {
-                uploadToken = try await client.weapi(tokenPath, data: tokenData)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch APIError.emptyResponse {
-                uploadToken = try await client.eapi(
-                    tokenPath,
-                    data: tokenData,
-                    authenticated: true
-                )
-            }
-            try validate(responseCode: uploadToken.code, message: uploadToken.message)
-            try await client.uploadToNOS(
-                fileURL: file.url,
-                bucket: bucket,
-                objectKey: uploadToken.result.objectKey,
-                token: uploadToken.result.token,
-                md5: file.md5,
-                fileSize: file.size
-            )
-        }
-
-        let uploadInfo: CloudUploadInfoResponse = try await client.eapi(
-            "/api/upload/cloud/info/v2",
-            data: [
-                "md5": file.md5,
-                "songid": check.songID,
-                "filename": file.filename,
-                "song": file.songName,
-                "album": file.album,
-                "artist": file.artist,
-                "bitrate": String(bitrate),
-                "resourceId": metadataToken.result.resourceID,
-            ],
-            authenticated: true
-        )
-        try validate(responseCode: uploadInfo.code, message: uploadInfo.message)
-
-        let publish: APIStatusResponse = try await client.eapi(
-            "/api/cloud/pub/v2",
-            data: ["songid": uploadInfo.songID],
-            authenticated: true
-        )
-        try validate(responseCode: publish.code, message: publish.message)
+        // QQ 移植：微云上传写接口未随协议层移植。
+        _ = url
+        throw APIError.invalidResponse
     }
 
     func recordRecentPlayback(songID: Int, sourceID: Int) async throws {
@@ -941,18 +850,11 @@ final class NeteaseAPI {
         )
     }
     func setPlaylistSubscribed(id: Int, isSubscribed: Bool) async throws {
-        var data: [String: Any] = ["id": id]
-        if isSubscribed {
-            data["checkToken"] = NeteaseDirectClient.checkToken
-        }
-        let path = isSubscribed ? "/api/playlist/subscribe" : "/api/playlist/unsubscribe"
-        let response: APIStatusResponse = try await client.eapi(
-            path,
-            data: data,
-            requiresCheckToken: true,
-            authenticated: true
+        // QQ 移植：FavPlaylist / CancelFavPlaylist。
+        try await QQMusicService.shared.subscribePlaylist(
+            id: id,
+            subscribe: isSubscribed
         )
-        try validate(responseCode: response.code, message: response.message)
     }
 
     func addSong(id: Int, toPlaylistID playlistID: Int) async throws {

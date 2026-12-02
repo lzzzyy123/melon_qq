@@ -84,7 +84,9 @@ final class LyricsService {
         if preference == .automatic {
             // Load NetEase first so lyrics appear immediately instead of
             // waiting for the slower third-party lookups.
-            if song.id > 0, let payload = try? await api.neteaseLyrics(id: song.id) {
+            // QQ 移植：QQ 曲目（有 songmid）跳过网易云源，直接走 QQ 管线。
+            if song.id > 0, song.qqMid == nil,
+               let payload = try? await api.neteaseLyrics(id: song.id) {
                 sources.netease = payload
                 publish(
                     LyricSourceMerger.resolve(sources, preference: .netease),
@@ -131,7 +133,9 @@ final class LyricsService {
         } else {
             await withTaskGroup(of: FetchEvent?.self) { group in
                 group.addTask {
-                    guard song.id > 0, let payload = try? await api.neteaseLyrics(id: song.id) else {
+                    // QQ 移植：QQ 曲目（有 songmid）跳过网易云源。
+                    guard song.id > 0, song.qqMid == nil,
+                          let payload = try? await api.neteaseLyrics(id: song.id) else {
                         return nil
                     }
                     return .netease(payload)
