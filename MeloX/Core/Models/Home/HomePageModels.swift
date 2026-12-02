@@ -175,3 +175,13 @@ struct HomePageCreative: Codable {
         return nil
     }
 }
+
+// QQ 移植：自定义 init(from:) 抑制了 memberwise init，门面返回
+// 空 block payload 时需要程序化构造（与 Desktop 树对齐）。
+extension HomePagePayload {
+    init(blocks: [HomePageBlock], hasMore: Bool, cursor: String?) {
+        self.blocks = blocks
+        self.hasMore = hasMore
+        self.cursor = cursor
+    }
+}

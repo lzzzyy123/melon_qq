@@ -1,5 +1,30 @@
 import SwiftUI
 
+/// QQ 音乐扫码登录通道（对齐 Coda `PlatformLoginSheet`）。
+enum QQMusicLoginChannel: String, CaseIterable, Identifiable {
+    case qq
+    case wechat
+    case musicApp
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .qq: "QQ"
+        case .wechat: "微信"
+        case .musicApp: "QQ音乐"
+        }
+    }
+
+    var scanHint: String {
+        switch self {
+        case .qq: "请使用 QQ 扫描二维码并确认登录"
+        case .wechat: "请使用微信扫码并确认登录"
+        case .musicApp: "请使用 QQ 音乐 App 扫码并确认登录"
+        }
+    }
+}
+
 /// macOS 端 QQ 音乐三通道扫码登录（QQ / 微信 / QQ 音乐 App）。
 /// 成功后凭据导入 `QQMusicAuthStore.shared`（Keychain 持久化），
 /// Cookie 头写入 `settings.cookie` 并通知 `DesktopAppModel` 刷新账号态。

@@ -174,3 +174,13 @@ struct HomePageCreative: Decodable {
         return nil
     }
 }
+
+// QQ 移植：Desktop 树的 HomePagePayload 为纯 Decodable（memberwise init
+// 被自定义 init(from:) 抑制），门面返回空 block payload 时需要程序化构造。
+extension HomePagePayload {
+    init(blocks: [HomePageBlock], hasMore: Bool, cursor: String?) {
+        self.blocks = blocks
+        self.hasMore = hasMore
+        self.cursor = cursor
+    }
+}

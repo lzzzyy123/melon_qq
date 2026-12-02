@@ -731,17 +731,17 @@ final class NeteaseAPI {
     /// QQ 歌手/专辑快照（会话内存）：稳定 id → 原始协议模型。
     /// 详情页按 id 回查 mid；QQ 无 songid/albumid 反查接口，依赖列表
     /// 进入时注册（搜索/新碟/热门歌手/分类等路径均会写入）。
-    private var qqArtistsByStableID: [Int: QQArtist] = [:]
-    private var qqAlbumsByStableID: [Int: QQAlbum] = [:]
+    var qqArtistsByStableID: [Int: QQArtist] = [:]
+    var qqAlbumsByStableID: [Int: QQAlbum] = [:]
 
     /// 映射并注册歌手（详情页按稳定 id 回查）。
-    private func registerQQArtist(_ artist: QQArtist) -> Artist {
+    func registerQQArtist(_ artist: QQArtist) -> Artist {
         qqArtistsByStableID[QQMusicAdapter.stableID(forMid: artist.id)] = artist
         return QQMusicAdapter.artist(artist)
     }
 
     /// 映射并注册专辑。
-    private func registerQQAlbum(_ album: QQAlbum) -> Album {
+    func registerQQAlbum(_ album: QQAlbum) -> Album {
         qqAlbumsByStableID[QQMusicAdapter.stableID(forMid: album.id)] = album
         return QQMusicAdapter.album(album)
     }

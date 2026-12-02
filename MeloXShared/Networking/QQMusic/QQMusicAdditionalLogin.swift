@@ -7,18 +7,6 @@
 // Native adaptations of the upstream WeChat QR and MQTT login channels.
 import Foundation
 
-enum QQMusicLoginChannel: String, CaseIterable, Identifiable {
-    case qq, wechat, qqmusic
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .qq: return "QQ"
-        case .wechat: return "微信"
-        case .qqmusic: return "QQ 音乐 App"
-        }
-    }
-}
 
 @MainActor
 enum QQMusicAdditionalLogin {
