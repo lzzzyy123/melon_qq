@@ -43,23 +43,9 @@ extension EnvironmentValues {
 struct NeteaseShareMenuContent: View {
     let resource: NeteaseShareResource
 
-    @Environment(\.openNeteaseShare) private var openNeteaseShare
-
     var body: some View {
-        Button {
-            openNeteaseShare(resource, mode: .privateMessage)
-        } label: {
-            Label("ui.sharing.netease_private_message", systemImage: "paperplane")
-        }
-
-        if resource.supportsTimelineSharing {
-            Button {
-                openNeteaseShare(resource, mode: .timeline)
-            } label: {
-                Label("ui.sharing.forward_to_feed", systemImage: "arrowshape.turn.up.right")
-            }
-        }
-
+        // QQ 音乐数据源裁剪：网易云私信分享与动态转发不再提供，
+        // 仅保留系统分享通道。
         ShareLink(item: resource.webURL) {
             Label("ui.sharing.system_share", systemImage: "square.and.arrow.up")
         }
