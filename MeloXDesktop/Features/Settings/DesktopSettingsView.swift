@@ -260,7 +260,7 @@ private struct DesktopPlaybackSettingsView: View {
             Form {
             Section("ui.desktop.settings.quality_controls") {
                 Picker("ui.player.playback_quality", selection: qualityBinding) {
-                    ForEach(MusicQuality.allCases) { quality in
+                    ForEach(MusicQuality.availableCases) { quality in
                         Text(quality.title).tag(quality)
                     }
                 }
@@ -521,7 +521,7 @@ private struct DesktopFileSettingsView: View {
                     }
                 }
                 Picker("ui.desktop.settings.automatic_cache.quality", selection: $settings.automaticCacheQuality) {
-                    ForEach(MusicQuality.allCases) { quality in
+                    ForEach(MusicQuality.availableCases) { quality in
                         Text(quality.title).tag(quality)
                     }
                 }

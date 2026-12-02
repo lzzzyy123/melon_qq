@@ -19,6 +19,12 @@ nonisolated enum MusicQuality:
 
     var id: String { rawValue }
 
+    /// QQ 移植：QQ 实际支持的档位（无全景环绕/超清母带）。设置项与播放
+    /// 档位选择均以此为限；历史偏好仍可解码，仅不再出现在可选项里。
+    static var availableCases: [MusicQuality] {
+        [.standard, .high, .lossless, .hiResolution]
+    }
+
     var title: String {
         switch self {
         case .standard: L10n.string("ui.settings.audio_quality.standard")

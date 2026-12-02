@@ -428,3 +428,17 @@ private extension String {
         return value.isEmpty ? nil : value
     }
 }
+
+extension SongWiki {
+    /// QQ 移植：空内容维基（QQ 无对应数据源，视图按 isEmpty 降级）。
+    init(noContent: Void) {
+        memories = []
+        tagGroups = []
+        attributes = []
+        associationGroups = []
+        reviews = []
+        similarSongs = []
+        relatedPlaylists = []
+        contributionURL = nil
+    }
+}

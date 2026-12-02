@@ -72,7 +72,7 @@ final class PlayerStore {
         guard currentSong != nil else { return [] }
         guard !isResolvingCurrentSongAudioAvailability else { return [] }
         if currentSongAudioAvailability.isKnown {
-            return MusicQuality.allCases.filter { quality in
+            return MusicQuality.availableCases.filter { quality in
                 currentSongAudioAvailability.supports(
                     apiLevel: quality.apiLevel
                 ) == true || quality == effectivePlaybackQuality

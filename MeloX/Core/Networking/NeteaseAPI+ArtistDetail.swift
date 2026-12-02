@@ -2,37 +2,36 @@ import Foundation
 
 extension NeteaseAPI {
     func artistIntroduction(id: Int) async throws -> ArtistIntroduction {
-        let path = "/api/artist/introduction"
-        let data: [String: Any] = ["id": id]
-        do {
-            // Mirrors @neteaseapireborn/api/module/artist_desc.js.
-            return try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            return try await client.eapi(path, data: data)
+        // QQ 移植：歌手简介来自 GetSingerDetail wiki 描述。
+        guard let qqArtist = qqArtistsByStableID[id] else {
+            return ArtistIntroduction(briefDesc: nil, introduction: [])
         }
+        let profile = try await QQMusicService.shared.singerProfile(
+            mid: qqArtist.id,
+            name: qqArtist.name
+        )
+        return ArtistIntroduction(briefDesc: profile.description, introduction: [])
     }
 
     func artistHeadInfo(id: Int) async throws -> ArtistHeadInfo? {
-        // Mirrors @neteaseapireborn/api/module/artist_detail.js.
-        let response: ArtistHeadInfoResponse = try await client.eapi(
-            "/api/artist/head/info/get",
-            data: ["id": id]
+        // QQ 移植：歌手头部信息（封面/简介）来自 GetSingerDetail；
+        // 曲目数/专辑数由详情页列表自身长度体现。
+        guard let qqArtist = qqArtistsByStableID[id] else { return nil }
+        let profile = try await QQMusicService.shared.singerProfile(
+            mid: qqArtist.id,
+            name: qqArtist.name
         )
-        try validate(responseCode: response.code, message: response.message)
-        guard let payload = response.data?.artist else { return nil }
         return ArtistHeadInfo(
-            id: payload.id ?? id,
-            name: payload.name,
-            coverURLString: payload.cover,
-            avatarURLString: payload.avatar,
-            briefDesc: payload.briefDesc,
-            musicSize: payload.musicSize,
-            albumSize: payload.albumSize,
-            mvSize: payload.mvSize,
-            aliases: payload.alias ?? [],
-            identifyDescription: response.data?.identify?.imageDesc
+            id: id,
+            name: profile.name,
+            coverURLString: profile.cover?.absoluteString,
+            avatarURLString: profile.cover?.absoluteString,
+            briefDesc: profile.description,
+            musicSize: nil,
+            albumSize: nil,
+            mvSize: nil,
+            aliases: [],
+            identifyDescription: nil
         )
     }
 }

@@ -7,7 +7,7 @@ struct MusicCollectionDownloadMenuContent: View {
 
     var body: some View {
         Menu {
-            ForEach(MusicQuality.allCases) { quality in
+            ForEach(MusicQuality.availableCases) { quality in
                 Button(quality.title) {
                     onDownloadAll(quality)
                 }
@@ -87,7 +87,7 @@ struct MusicCollectionDownloadSelectionToolbar: ToolbarContent {
                     )
             } else {
                 Menu {
-                    ForEach(MusicQuality.allCases) { quality in
+                    ForEach(MusicQuality.availableCases) { quality in
                         Button(quality.title) {
                             onDownloadSelection(quality)
                         }

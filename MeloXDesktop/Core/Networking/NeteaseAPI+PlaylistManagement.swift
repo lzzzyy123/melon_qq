@@ -6,50 +6,25 @@ extension NeteaseAPI {
     }
 
     func manipulatePlaylistTrack(id: Int, playlistID: Int, operation: String) async throws {
-        // The original route and parameters follow playlist_tracks.js;
-        // use the authenticated versioned EAPI route, as for adding tracks.
-        let path = "/api/v1/playlist/manipulate/tracks"
-        let trackID = String(id)
-        var response: APIStatusResponse = try await client.eapi(
-            path,
-            data: ["op": operation, "pid": playlistID, "trackIds": "[\"\(trackID)\"]", "imme": "true"],
-            authenticated: true
+        // QQ 移植：AddSonglist / DelSonglist（dirid 由协议层按 tid 解析）。
+        try await QQMusicService.shared.updatePlaylistTracks(
+            tid: playlistID,
+            songIDs: [id],
+            adding: operation == "add"
         )
-        if response.code == 512 {
-            response = try await client.eapi(
-                path,
-                data: ["op": operation, "pid": playlistID, "trackIds": "[\"\(trackID)\",\"\(trackID)\"]", "imme": "true"],
-                authenticated: true
-            )
-        }
-        try validate(responseCode: response.code, message: response.message)
     }
 
     func deletePlaylist(id: Int) async throws {
-        // Mirrors @neteaseapireborn/api/module/playlist_delete.js.
-        let response: APIStatusResponse = try await client.weapi(
-            "/api/playlist/remove",
-            data: ["ids": "[\(id)]"]
-        )
-        try validate(responseCode: response.code, message: response.message)
+        // QQ 移植：DeleteUserPlaylists。
+        try await QQMusicService.shared.deletePlaylist(tid: id)
     }
 
     func createPlaylist(name: String, isPrivate: Bool) async throws -> Playlist {
-        // Mirrors @neteaseapireborn/api/module/playlist_create.js.
-        let response: PlaylistCreationResponse = try await client.weapi(
-            "/api/playlist/create",
-            data: ["name": name, "privacy": isPrivate ? "10" : "0", "type": "NORMAL"]
+        // QQ 移植：CreatePlaylist（隐私歌单 QQ 无对应概念，统一公开）。
+        let created = try await QQMusicService.shared.createPlaylist(
+            name: name,
+            isPrivate: isPrivate
         )
-        try validate(responseCode: response.code, message: response.message)
-        guard let playlist = response.playlist, playlist.id > 0 else {
-            throw APIError.invalidResponse
-        }
-        return playlist
+        return QQMusicAdapter.playlist(created)
     }
-}
-
-private struct PlaylistCreationResponse: Decodable {
-    let code: Int
-    let playlist: Playlist?
-    let message: String?
 }

@@ -222,7 +222,7 @@ struct ArtistTopSongRow: View {
             }
         } else {
             Menu {
-                ForEach(MusicQuality.allCases) { quality in
+                ForEach(MusicQuality.availableCases) { quality in
                     Button(quality.title) {
                         downloads.start(song, quality: quality)
                     }

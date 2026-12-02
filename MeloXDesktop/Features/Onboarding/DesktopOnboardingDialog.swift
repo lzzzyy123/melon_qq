@@ -138,7 +138,7 @@ struct DesktopOnboardingDialog: View {
 
             Section("ui.settings.playback.section.playback") {
                 Picker("ui.player.playback_quality", selection: $settings.quality) {
-                    ForEach(MusicQuality.allCases) { quality in
+                    ForEach(MusicQuality.availableCases) { quality in
                         Text(quality.title).tag(quality)
                     }
                 }

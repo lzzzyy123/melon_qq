@@ -99,7 +99,7 @@ final class NeteaseAPI {
             limit: limit,
             offset: 0
         )
-        .map(QQMusicAdapter.album)
+        .map(registerQQAlbum)
     }
 
     /// MeloX 地区串（ALL/ZH/EA/KR/JP…）→ QQ 新碟 area 码
@@ -131,7 +131,7 @@ final class NeteaseAPI {
 
     func topArtists() async throws -> [Artist] {
         // QQ 移植：musicu 热门歌手榜。
-        try await QQMusicService.shared.singers(limit: 30).map(QQMusicAdapter.artist)
+        try await QQMusicService.shared.singers(limit: 30).map(registerQQArtist)
     }
 
     func playlists(category: String, offset: Int = 0, limit: Int = 50) async throws -> [Playlist] {
@@ -141,17 +141,25 @@ final class NeteaseAPI {
         case "排行榜":
             return try await toplists()
         case "精品歌单":
-            let response: TopPlaylistsResponse = try await client.eapi(
-                "/api/playlist/highquality/list",
-                data: ["cat": "全部", "limit": limit, "lasttime": 0, "total": true]
-            )
-            return response.playlists
+            // QQ 移植：QQ 无“精品歌单”概念，用每日推荐歌单承接。
+            return try await recommendedPlaylists(limit: limit)
         default:
-            let response: TopPlaylistsResponse = try await client.eapi(
-                "/api/playlist/list",
-                data: ["cat": category, "order": "hot", "offset": offset, "limit": limit, "total": true]
+            // QQ 移植：分类名 → QQ 分类 id（get_hot_category）→ 分类歌单；
+            // 名称未命中时回退推荐歌单，保证分类页非空。
+            let options = (try? await QQMusicService.shared.playlistCategories()) ?? []
+            let match = options.first { $0.name == category }
+                ?? options.first {
+                    $0.name.contains(category) || category.contains($0.name)
+                }
+            guard let match else {
+                return try await recommendedPlaylists(limit: limit)
+            }
+            let page = max(offset, 0) / 25
+            let result = try await QQMusicService.shared.categoryPlaylists(
+                id: match.id,
+                page: page
             )
-            return response.playlists
+            return result.items.map(QQMusicAdapter.playlist)
         }
     }
 
@@ -178,8 +186,13 @@ final class NeteaseAPI {
     }
 
     func album(id: Int) async throws -> (Album, [Song]) {
-        let response: AlbumDetailResponse = try await client.eapi("/api/v1/album/\(id)")
-        return (response.album, response.songs)
+        // QQ 移植：按注册表回查专辑 mid（songlist 按专辑 mid 直取）。
+        guard let qqAlbum = qqAlbumsByStableID[id] else {
+            throw APIError.invalidResponse
+        }
+        let songs = try await QQMusicService.shared.albumSongs(mid: qqAlbum.id)
+            .map(QQMusicAdapter.song)
+        return (QQMusicAdapter.album(qqAlbum), songs)
     }
 
     func albumSubscriptionStatus(id: Int) async throws -> Bool {
@@ -201,13 +214,16 @@ final class NeteaseAPI {
     }
 
     func artist(id: Int) async throws -> (Artist, [Song], [Album]) {
-        async let detailTask: ArtistDetailResponse = client.eapi("/api/v1/artist/\(id)")
-        async let albumsTask: ArtistAlbumsResponse = client.eapi(
-            "/api/artist/albums/\(id)",
-            data: ["limit": 100, "offset": 0, "total": true]
-        )
-        let (detail, albums) = try await (detailTask, albumsTask)
-        return (detail.artist, detail.hotSongs, albums.hotAlbums)
+        // QQ 移植：按注册表回查 singerMID，热门歌曲 + 专辑列表并发拉取。
+        guard let qqArtist = qqArtistsByStableID[id] else {
+            throw APIError.invalidResponse
+        }
+        let service = QQMusicService.shared
+        async let songsTask = service.artistHotSongs(mid: qqArtist.id, name: qqArtist.name)
+        async let albumsTask = service.artistAlbums(mid: qqArtist.id, name: qqArtist.name)
+        let songs = try await songsTask.map(QQMusicAdapter.song)
+        let albums = try await albumsTask.map(registerQQAlbum)
+        return (QQMusicAdapter.artist(qqArtist), songs, albums)
     }
 
     func songDetails(ids: [Int]) async throws -> [Song] {
@@ -322,26 +338,39 @@ final class NeteaseAPI {
         limit: Int = 20,
         beforeTime: Int64 = 0
     ) async throws -> SongCommentsResponse {
-        let path = "/api/v1/resource/comments/R_SO_4_\(id)"
-        let data: [String: Any] = [
-            "rid": id,
-            "limit": limit,
-            "offset": offset,
-            "beforeTime": beforeTime,
-        ]
-        let response: SongCommentsResponse
-        do {
-            // @neteaseapireborn/api 对该路由使用 weapi。
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // CFNetwork 请求部分网易云 weapi 路由时会得到 HTTP 200 空包；
-            // 保留完全相同的原始路由和参数，仅切换到其支持的 eapi 传输。
-            response = try await client.eapi(path, data: data)
-        }
-        try validate(responseCode: response.code)
-        return response
+        // QQ 移植：fcg_global_comment_h5（page 取自 offset；QQ 单页至多 25 条）。
+        _ = beforeTime
+        let pageSize = min(max(limit, 1), 25)
+        let page = max(offset, 0) / max(pageSize, 1)
+        let result = try await QQMusicService.shared.comments(
+            songID: id,
+            limit: pageSize,
+            pagenum: page
+        )
+        let hot = result.comments.filter(\.isHot)
+        let normal = result.comments.filter { !$0.isHot }
+        return SongCommentsResponse(
+            hotComments: hot.map(Self.qqComment),
+            comments: normal.map(Self.qqComment),
+            total: result.total,
+            more: !normal.isEmpty
+        )
+    }
+
+    /// QQ 评论行 → MeloX 评论模型。
+    nonisolated private static func qqComment(_ comment: QQSongComment) -> SongComment {
+        SongComment(
+            id: Int64(comment.id),
+            user: SongCommentUser(
+                userID: comment.id,
+                nickname: comment.nickname,
+                avatarURLString: comment.avatarURL?.absoluteString
+            ),
+            content: comment.content,
+            time: comment.time.timeIntervalSince1970,
+            likedCount: comment.likedCount,
+            isLiked: false
+        )
     }
 
     func songCommentReplies(
@@ -350,24 +379,18 @@ final class NeteaseAPI {
         time: Int64 = -1,
         limit: Int = 20
     ) async throws -> SongCommentFloorResponse {
-        let path = "/api/resource/comment/floor/get"
-        let data: [String: Any] = [
-            "parentCommentId": parentCommentID,
-            "threadId": "R_SO_4_\(songID)",
-            "time": time,
-            "limit": limit,
-        ]
-        let response: SongCommentFloorResponse
-        do {
-            // @neteaseapireborn/api/module/comment_floor.js 使用同一路由和 weapi 参数。
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            response = try await client.eapi(path, data: data)
-        }
-        try validate(responseCode: response.code)
-        return response
+        // QQ 移植：QQ h5 评论接口未提供楼中楼查询；返回空楼层。
+        _ = songID
+        _ = parentCommentID
+        _ = time
+        _ = limit
+        return SongCommentFloorResponse(
+            data: SongCommentFloorData(
+                comments: [],
+                totalCount: 0,
+                hasMore: false
+            )
+        )
     }
 
     func playbackSource(id: Int) async throws -> PlaybackSource {
@@ -565,13 +588,13 @@ final class NeteaseAPI {
         case .albums:
             return SearchPayload(
                 songs: nil,
-                albums: try await qq.searchAlbums(keyword: keywords, limit: limit).map(QQMusicAdapter.album),
+                albums: try await qq.searchAlbums(keyword: keywords, limit: limit).map(registerQQAlbum),
                 artists: nil, playlists: nil, podcasts: nil
             )
         case .artists:
             return SearchPayload(
                 songs: nil, albums: nil,
-                artists: try await qq.searchArtists(keyword: keywords, limit: limit).map(QQMusicAdapter.artist),
+                artists: try await qq.searchArtists(keyword: keywords, limit: limit).map(registerQQArtist),
                 playlists: nil, podcasts: nil
             )
         case .playlists:
@@ -592,34 +615,16 @@ final class NeteaseAPI {
     }
 
     func dailySongs(afresh: Bool = false) async throws -> [Song] {
-        let path = "/api/v3/discovery/recommend/songs"
-        let data: [String: Any] = afresh ? ["afresh": true] : [:]
-        let response: DailySongsResponse
-        do {
-            // Keep the stable transport already used by the iOS client. This
-            // route frequently returns HTTP 200 with an empty weapi body
-            // through CFNetwork, including after its built-in retries.
-            response = try await client.eapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // Preserve the original route and `afresh` parameter if eapi ever
-            // returns an empty body, changing only the transport.
-            response = try await client.weapi(path, data: data)
-        }
-        return response.data.dailySongs
+        // QQ 移植：每日推荐走 AI 每日歌曲（recommendSongs 三源混合）。
+        _ = afresh
+        return try await QQMusicService.shared.recommendSongs(limit: 30)
+            .map(QQMusicAdapter.song)
     }
 
     func similarSongs(id: Int, limit: Int = 50) async throws -> [Song] {
-        let response: SimilarSongsResponse = try await client.weapi(
-            "/api/v1/discovery/simiSong",
-            data: [
-                "songid": id,
-                "limit": limit,
-                "offset": 0,
-            ]
-        )
-        return response.songs
+        // QQ 移植：相似歌曲（TrackRelationServer，songid 键）。
+        return try await QQMusicService.shared.similarSongs(songID: id, limit: limit)
+            .map(QQMusicAdapter.song)
     }
 
     func lyrics(id: Int) async throws -> [LyricLine] {
@@ -722,6 +727,24 @@ final class NeteaseAPI {
 
     /// QQ 收藏曲目缓存（likedSongIDs 全量拉取，songDetailsPage 分页消费）。
     private var qqFavoriteSongsByID: [Int: QQSong] = [:]
+
+    /// QQ 歌手/专辑快照（会话内存）：稳定 id → 原始协议模型。
+    /// 详情页按 id 回查 mid；QQ 无 songid/albumid 反查接口，依赖列表
+    /// 进入时注册（搜索/新碟/热门歌手/分类等路径均会写入）。
+    private var qqArtistsByStableID: [Int: QQArtist] = [:]
+    private var qqAlbumsByStableID: [Int: QQAlbum] = [:]
+
+    /// 映射并注册歌手（详情页按稳定 id 回查）。
+    private func registerQQArtist(_ artist: QQArtist) -> Artist {
+        qqArtistsByStableID[QQMusicAdapter.stableID(forMid: artist.id)] = artist
+        return QQMusicAdapter.artist(artist)
+    }
+
+    /// 映射并注册专辑。
+    private func registerQQAlbum(_ album: QQAlbum) -> Album {
+        qqAlbumsByStableID[QQMusicAdapter.stableID(forMid: album.id)] = album
+        return QQMusicAdapter.album(album)
+    }
     func userPlaylists(userID: Int, limit: Int = 2_000) async throws -> [Playlist] {
         // QQ 移植：自建 + 收藏歌单（含“我喜欢”占位）。
         let uin = String(userID)
@@ -729,22 +752,10 @@ final class NeteaseAPI {
             .map(QQMusicAdapter.playlist)
     }
     func recentSongs(limit: Int = 100) async throws -> [Song] {
-        let path = "/api/play-record/song/list"
-        let data: [String: Any] = ["limit": limit]
-        let response: RecentSongsResponse
-        do {
-            // Mirrors @neteaseapireborn/api/module/record_recent_song.js.
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // CFNetwork may receive an HTTP 200 empty body from this weapi
-            // route. Keep its original route and parameters, changing only
-            // to the authenticated eapi transport for compatibility.
-            response = try await client.eapi(path, data: data, authenticated: true)
-        }
-        try validate(responseCode: response.code, message: response.message)
-        return response.data?.list.compactMap(\.data) ?? []
+        // QQ 移植：QQ 网页协议无“最近播放”列表接口；返回空，
+        // 最近播放由本地 PlaybackHistoryStore 继续提供。
+        _ = limit
+        return []
     }
 
     func cloudSongs(limit: Int = 200, offset: Int = 0) async throws -> CloudMusicPage {
@@ -877,35 +888,16 @@ final class NeteaseAPI {
     }
 
     func recordRecentPlayback(songID: Int, sourceID: Int) async throws {
-        try await submitPlaybackLog(
-            action: "startplay",
-            fields: [
-                "id": String(songID),
-                "type": "song",
-                "mainsite": "1",
-                "mainsiteWeb": "1",
-                "content": "id=\(sourceID)",
-            ]
-        )
+        // QQ 移植：QQ 网页协议层未移植播放上报（Coda 亦未实现）；静默不报。
+        _ = songID
+        _ = sourceID
     }
 
     func recordPlaybackDuration(songID: Int, sourceID: Int, time: Int) async throws {
-        try await submitPlaybackLog(
-            action: "play",
-            fields: [
-                "download": 0,
-                "end": "playend",
-                "id": String(songID),
-                "sourceId": String(sourceID),
-                "time": String(max(time, 0)),
-                "type": "song",
-                "wifi": 0,
-                "source": "list",
-                "mainsite": "1",
-                "mainsiteWeb": "1",
-                "content": "id=\(sourceID)",
-            ]
-        )
+        // QQ 移植：QQ 网页协议层未移植播放时长上报；静默不报。
+        _ = songID
+        _ = sourceID
+        _ = time
     }
 
     private func submitPlaybackLog(

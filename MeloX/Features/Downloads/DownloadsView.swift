@@ -28,7 +28,7 @@ struct DownloadsView: View {
                     }
 
                     Picker("ui.downloads.automatic_cache_quality", selection: $settings.automaticCacheQuality) {
-                        ForEach(MusicQuality.allCases) { quality in
+                        ForEach(MusicQuality.availableCases) { quality in
                             Text(quality.title).tag(quality)
                         }
                     }

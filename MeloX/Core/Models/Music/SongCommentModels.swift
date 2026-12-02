@@ -146,3 +146,67 @@ struct SongCommentsResponse: Decodable {
         more = try container.decodeIfPresent(Bool.self, forKey: .more) ?? false
     }
 }
+
+
+// MARK: - QQ 移植：程序化构造器
+
+extension SongCommentUser {
+    init(userID: Int, nickname: String, avatarURLString: String?) {
+        self.id = userID
+        self.nickname = nickname
+        self.avatarURLString = avatarURLString
+    }
+}
+
+extension SongComment {
+    init(
+        id: Int64,
+        user: SongCommentUser,
+        content: String,
+        time: Double?,
+        likedCount: Int,
+        isLiked: Bool
+    ) {
+        self.id = id
+        self.user = user
+        self.content = content
+        self.time = time
+        self.timeDescription = nil
+        self.likedCount = likedCount
+        self.isLiked = isLiked
+        self.replies = []
+        self.ipLocation = nil
+        self.floorSummary = nil
+    }
+}
+
+extension SongCommentsResponse {
+    init(
+        hotComments: [SongComment],
+        comments: [SongComment],
+        total: Int,
+        more: Bool
+    ) {
+        self.code = 200
+        self.hotComments = hotComments
+        self.comments = comments
+        self.total = total
+        self.more = more
+    }
+}
+
+extension SongCommentFloorData {
+    init(comments: [SongComment], totalCount: Int, hasMore: Bool) {
+        self.ownerComment = nil
+        self.comments = comments
+        self.totalCount = totalCount
+        self.hasMore = hasMore
+    }
+}
+
+extension SongCommentFloorResponse {
+    init(data: SongCommentFloorData) {
+        self.code = 200
+        self.data = data
+    }
+}
