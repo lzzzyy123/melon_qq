@@ -19,3 +19,6 @@ vendor/QRCode/build/
 
 vendor/AudioStreaming/.build/
 vendor/AudioStreaming/.swiftpm/
+
+# QQ 协议层本地验证 harness（SPM 构建产物）
+/Tools/QQMusicProtocolChecks/.build/
