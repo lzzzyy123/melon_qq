@@ -9,7 +9,7 @@ SCHEME="MeloX"
 APP_NAME="MeloX"
 DERIVED_DATA="$BUILD/DerivedData-iOS"
 STAGING="$BUILD/IPA"
-IPA_PATH="$BUILD/MeloX-iOS-unsigned.ipa"
+IPA_PATH="$BUILD/MeloX-QQ-iOS-unsigned.ipa"
 RELEASE_NOTES_PATH="$BUILD/ReleaseNotes.json"
 RELEASE_NOTES_MARKDOWN_PATH="$BUILD/ReleaseNotes.md"
 TEMPORARY_PROJECT=""
@@ -110,7 +110,13 @@ if [[ ! -f "$APP_PATH/ReleaseNotes.json" || ! -f "$APP_PATH/ReleaseNotes.md" ]];
 fi
 
 WIDGET_PATH="$APP_PATH/PlugIns/MeloXLyricsWidget.appex"
-WATCH_PATH="$APP_PATH/Watch/MeloX Watch App.app"
+# QQ 音乐移植版不随包发布 Watch 端（上游为网易云专属 Watch 客户端，
+# 见 README“已裁剪功能”）；从产物中移除内嵌 Watch 应用，避免侧载工具
+# 对附属 watchOS 包的额外签名要求。
+if [[ -d "$APP_PATH/Watch" ]]; then
+  rm -rf "$APP_PATH/Watch"
+  echo "Removed embedded Watch app / 已移除内嵌 Watch 应用（QQ 版不含 Watch 端）"
+fi
 
 assert_bundle_identifier() {
   local bundle_path="$1"
@@ -134,21 +140,6 @@ assert_bundle_identifier() {
 
 assert_bundle_identifier "$APP_PATH" "$EXPECTED_APP_BUNDLE_ID" "MeloX"
 assert_bundle_identifier "$WIDGET_PATH" "$EXPECTED_WIDGET_BUNDLE_ID" "MeloXLyricsWidget"
-assert_bundle_identifier "$WATCH_PATH" "$EXPECTED_WATCH_BUNDLE_ID" "MeloX Watch App"
-
-if [[ "$BUILD_VARIANT" == "legacy" ]]; then
-  WATCH_COMPANION_BUNDLE_ID="$(
-    /usr/libexec/PlistBuddy \
-      -c 'Print :WKCompanionAppBundleIdentifier' \
-      "$WATCH_PATH/Info.plist"
-  )"
-  if [[ "$WATCH_COMPANION_BUNDLE_ID" != "$EXPECTED_APP_BUNDLE_ID" ]]; then
-    echo "Watch Companion Bundle ID does not match legacy requirements / Bundle ID 不符合 legacy 构建要求"
-    echo "Expected / 期望：$EXPECTED_APP_BUNDLE_ID"
-    echo "Actual / 实际：$WATCH_COMPANION_BUNDLE_ID"
-    exit 1
-  fi
-fi
 
 ditto --norsrc "$APP_PATH/ReleaseNotes.json" "$RELEASE_NOTES_PATH"
 ditto --norsrc "$APP_PATH/ReleaseNotes.md" "$RELEASE_NOTES_MARKDOWN_PATH"

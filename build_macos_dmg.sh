@@ -20,6 +20,8 @@ rm -f -- \
   "$BUILD/MeloX-macOS.dmg" \
   "$BUILD/MeloX-macOS-Apple-Silicon.dmg" \
   "$BUILD/MeloX-macOS-Intel.dmg" \
+  "$BUILD/MeloX-QQ-macOS-Apple-Silicon.dmg" \
+  "$BUILD/MeloX-QQ-macOS-Intel.dmg" \
   "$RELEASE_NOTES_PATH" \
   "$RELEASE_NOTES_MARKDOWN_PATH"
 
@@ -43,7 +45,7 @@ for ARCHITECTURE in "${ARCHITECTURES[@]}"; do
 
   DERIVED_DATA="$BUILD/DerivedData-macOS-$ARCHITECTURE"
   STAGING="$BUILD/DMG-$ARCHITECTURE"
-  DMG_PATH="$BUILD/MeloX-macOS-$FILE_VARIANT.dmg"
+  DMG_PATH="$BUILD/MeloX-QQ-macOS-$FILE_VARIANT.dmg"
 
   rm -rf -- "$DERIVED_DATA" "$STAGING"
   rm -f -- "$DMG_PATH"
@@ -117,7 +119,7 @@ for ARCHITECTURE in "${ARCHITECTURES[@]}"; do
   codesign --verify --deep --strict "$STAGED_APP"
 
   hdiutil create \
-    -volname "MeloX" \
+    -volname "MeloX QQ" \
     -srcfolder "$STAGING" \
     -ov \
     -format UDZO \
