@@ -23,7 +23,7 @@ enum QQMusicAdapter {
             id: qq.id,
             name: qq.name,
             artists: artists(from: qq),
-            album: albumName(qq.album, mid: qq.qqAlbumMID),
+            album: albumName(qq.album, mid: qq.qqAlbumMID, coverURL: qq.coverURL),
             durationMS: Int((qq.duration * 1_000).rounded()),
             fee: qq.fee,
             musicVideoID: nil,
@@ -61,13 +61,15 @@ enum QQMusicAdapter {
         )
     }
 
-    /// QQ 曲目的专辑字段只有名称（与可选 albummid），构造轻量 Album。
-    static func albumName(_ name: String, mid: String?) -> Album? {
+    /// QQ 曲目的专辑字段只有名称（与可选 albummid/封面 URL），构造轻量 Album。
+    /// 封面必须传入：播放页大图、取色与歌单曲目行缩略图都依赖 `Album.picURL`。
+    static func albumName(_ name: String, mid: String?, coverURL: URL? = nil) -> Album? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return Album(
             id: mid.map(stableID(forMid:)) ?? 0,
             name: trimmed,
+            picURL: coverURL?.absoluteString,
             qqMid: mid
         )
     }

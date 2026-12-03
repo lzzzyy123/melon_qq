@@ -32,9 +32,9 @@ BUILD_DIRECTORY = PROJECT_ROOT / "build"
 BUILD_SCRIPT = PROJECT_ROOT / "build_macos_dmg.sh"
 DEFAULT_APP_PATHS = {
     "arm64": BUILD_DIRECTORY
-    / "DerivedData-macOS-arm64/Build/Products/Release/MeloX Desktop.app",
+    / "DerivedData-macOS-arm64/Build/Products/Release/MeloX QQ.app",
     "x86_64": BUILD_DIRECTORY
-    / "DerivedData-macOS-x86_64/Build/Products/Release/MeloX Desktop.app",
+    / "DerivedData-macOS-x86_64/Build/Products/Release/MeloX QQ.app",
 }
 DEFAULT_OUTPUT_DIRECTORY = BUILD_DIRECTORY
 ARCHITECTURE_VARIANTS = {
@@ -49,7 +49,7 @@ TESTFLIGHT_CREDENTIALS_DIRECTORY = (
     PROJECT_ROOT / "Tools/TestFlightUploader/.credentials"
 )
 EXPECTED_BUNDLE_ID = "azki.moye.MeloX.desktop"
-APP_NAME = "MeloX Desktop"
+APP_NAME = "MeloX QQ"
 
 
 class ReleaseError(RuntimeError):

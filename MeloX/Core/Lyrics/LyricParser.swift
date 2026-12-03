@@ -283,6 +283,9 @@ enum LyricParser {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard abs(line.time - secondaryLine.time) <= annotationTolerance,
                   !normalizedSecondaryText.isEmpty,
+                  // QQ 译文的占位符：正文没有对应翻译时该行返回 “//”，
+                  // 视为空行，不能作为翻译文本附加到主行。
+                  normalizedSecondaryText != "//",
                   normalizedSecondaryText
                     != line.text.trimmingCharacters(
                         in: .whitespacesAndNewlines

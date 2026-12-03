@@ -2847,6 +2847,10 @@ nonisolated final class QQMusicService {
         let albumDict = item["album"] as? [String: Any] ?? [:]
         let albumName = albumDict["name"] as? String ?? (item["albumname"] as? String ?? "")
         let albumMid = albumDict["mid"] as? String ?? (item["albummid"] as? String ?? "")
+        // 封面资源键：musicu new_format 的 album 里带 pmid（photo mid，QQ 图片
+        // 服务的正式封面资源键，常为 "<mid>_<序号>" 形态），缺失时退回 mid。
+        // album.mid 仍作为专辑身份键（专辑详情接口按 mid 请求），两者不可混用。
+        let albumPhotoMid = albumDict["pmid"] as? String ?? (item["albumpmid"] as? String ?? albumMid)
         let interval = item["interval"] as? Int ?? 0
         let pay = item["pay"] as? [String: Any]
         let fee = (item["fee"] as? Int) ?? (pay?["pay_play"] as? Int) ?? (pay?["payplay"] as? Int) ?? 0
@@ -2859,7 +2863,7 @@ nonisolated final class QQMusicService {
             name: item["songname"] as? String ?? (item["name"] as? String ?? ""),
             artists: artists,
             album: albumName,
-            coverURL: Self.photoURL(albumMid.isEmpty ? nil : albumMid),
+            coverURL: Self.photoURL(albumPhotoMid.isEmpty ? nil : albumPhotoMid),
             duration: TimeInterval(interval),
             qqMid: mid.isEmpty ? nil : mid,
             qqMediaMid: mediaMid,

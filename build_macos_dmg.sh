@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="${BUILD_DIR:-$ROOT/build}"
 PROJECT="$ROOT/MeloX.xcodeproj"
 SCHEME="MeloX Desktop"
-APP_NAME="MeloX Desktop"
+APP_NAME="MeloX QQ"
 RELEASE_NOTES_PATH="$BUILD/ReleaseNotes.json"
 RELEASE_NOTES_MARKDOWN_PATH="$BUILD/ReleaseNotes.md"
 
@@ -77,7 +77,7 @@ for ARCHITECTURE in "${ARCHITECTURES[@]}"; do
 
   ACTUAL_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Contents/Info.plist")"
   if [[ "$ACTUAL_BUNDLE_ID" != "azki.moye.MeloX.desktop" ]]; then
-    echo "Incorrect MeloX Desktop Bundle ID / Bundle ID 不正确：$ACTUAL_BUNDLE_ID"
+    echo "Incorrect bundle ID / Bundle ID 不正确：$ACTUAL_BUNDLE_ID"
     exit 1
   fi
 
@@ -85,7 +85,7 @@ for ARCHITECTURE in "${ARCHITECTURES[@]}"; do
   EXECUTABLE_PATH="$APP_PATH/Contents/MacOS/$EXECUTABLE_NAME"
   ACTUAL_ARCHITECTURES="$(lipo -archs "$EXECUTABLE_PATH")"
   if [[ "$ACTUAL_ARCHITECTURES" != "$ARCHITECTURE" ]]; then
-    echo "Incorrect MeloX Desktop $VARIANT_NAME architecture / 架构不正确：expected / 期望 $ARCHITECTURE, actual / 实际 $ACTUAL_ARCHITECTURES"
+    echo "Incorrect $VARIANT_NAME architecture / 架构不正确：expected / 期望 $ARCHITECTURE, actual / 实际 $ACTUAL_ARCHITECTURES"
     exit 1
   fi
 
