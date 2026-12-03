@@ -355,10 +355,10 @@ final class NeteaseAPI {
             id: Int64(comment.id),
             user: SongCommentUser(
                 userID: comment.id,
-                nickname: comment.nickname,
+                nickname: QQMusicText.decoded(comment.nickname),
                 avatarURLString: comment.avatarURL?.absoluteString
             ),
-            content: comment.content,
+            content: QQMusicText.decoded(comment.content),
             time: comment.time.timeIntervalSince1970,
             likedCount: comment.likedCount,
             isLiked: false

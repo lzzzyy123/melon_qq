@@ -65,7 +65,7 @@
 		2572AEB5A5B04809878AE645 /* MeloXLyricsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MeloXLyricsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6DB1D882300F5FA000FB3AEE /* MeloX.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MeloX.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000002 /* MeloX Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MeloX Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		D30000000000000000000001 /* MeloX Desktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MeloX Desktop.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D30000000000000000000001 /* MeloX QQ.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MeloX QQ.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -213,7 +213,7 @@
 			isa = PBXGroup;
 			children = (
 				6DB1D882300F5FA000FB3AEE /* MeloX.app */,
-				D30000000000000000000001 /* MeloX Desktop.app */,
+				D30000000000000000000001 /* MeloX QQ.app */,
 				B10000000000000000000002 /* MeloX Watch App.app */,
 				2572AEB5A5B04809878AE645 /* MeloXLyricsWidget.appex */,
 			);
@@ -332,7 +332,7 @@
 				F60000000000000000000004 /* AudioStreaming */,
 			);
 			productName = "MeloX Desktop";
-			productReference = D30000000000000000000001 /* MeloX Desktop.app */;
+			productReference = D30000000000000000000001 /* MeloX QQ.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

@@ -10,7 +10,7 @@ extension NeteaseAPI {
             mid: qqArtist.id,
             name: qqArtist.name
         )
-        return ArtistIntroduction(briefDesc: profile.description, introduction: [])
+        return ArtistIntroduction(briefDesc: QQMusicText.decoded(profile.description as String?), introduction: [])
     }
 
     func artistHeadInfo(id: Int) async throws -> ArtistHeadInfo? {
@@ -23,10 +23,10 @@ extension NeteaseAPI {
         )
         return ArtistHeadInfo(
             id: id,
-            name: profile.name,
+            name: QQMusicText.decoded(profile.name as String?),
             coverURLString: profile.cover?.absoluteString,
             avatarURLString: profile.cover?.absoluteString,
-            briefDesc: profile.description,
+            briefDesc: QQMusicText.decoded(profile.description as String?),
             musicSize: nil,
             albumSize: nil,
             mvSize: nil,

@@ -21,7 +21,7 @@ enum QQMusicAdapter {
     static func song(_ qq: QQSong) -> Song {
         Song(
             id: qq.id,
-            name: qq.name,
+            name: QQMusicText.decoded(qq.name),
             artists: artists(from: qq),
             album: albumName(qq.album, mid: qq.qqAlbumMID, coverURL: qq.coverURL),
             durationMS: Int((qq.duration * 1_000).rounded()),
@@ -33,13 +33,15 @@ enum QQMusicAdapter {
     }
 
     /// QQ 协议层的艺人信息：优先用带 mid 的引用列表，其次拆 " / " 连接串。
+    /// 名字统一反转义（HTML 实体在部分接口出现），并以其参与稳定 id 构造，
+    /// 保证明文/编码两种来源得到同一个 Artist id。
     static func artists(from qq: QQSong) -> [Artist] {
         if let references = qq.qqArtistReferences, !references.isEmpty {
             return references.map(artist)
         }
         let names = qq.artists
             .split(separator: "/")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map { QQMusicText.decoded($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             .filter { !$0.isEmpty }
         guard !names.isEmpty else { return [] }
         return names.map { name in
@@ -54,7 +56,7 @@ enum QQMusicAdapter {
     static func artist(_ qq: QQArtist) -> Artist {
         Artist(
             id: stableID(forMid: qq.id),
-            name: qq.name,
+            name: QQMusicText.decoded(qq.name),
             picURL: qq.coverURL?.absoluteString,
             avatarURL: nil,
             qqMid: qq.id
@@ -64,7 +66,9 @@ enum QQMusicAdapter {
     /// QQ 曲目的专辑字段只有名称（与可选 albummid/封面 URL），构造轻量 Album。
     /// 封面必须传入：播放页大图、取色与歌单曲目行缩略图都依赖 `Album.picURL`。
     static func albumName(_ name: String, mid: String?, coverURL: URL? = nil) -> Album? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = QQMusicText.decoded(
+            name.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
         guard !trimmed.isEmpty else { return nil }
         return Album(
             id: mid.map(stableID(forMid:)) ?? 0,
@@ -75,11 +79,12 @@ enum QQMusicAdapter {
     }
 
     static func album(_ qq: QQAlbum) -> Album {
-        Album(
+        let artistName = QQMusicText.decoded(qq.artistName)
+        return Album(
             id: stableID(forMid: qq.id),
-            name: qq.name,
+            name: QQMusicText.decoded(qq.name),
             picURL: qq.coverURL?.absoluteString,
-            artists: [Artist(id: stableID(forMid: "qq-name-\(qq.artistName)"), name: qq.artistName)],
+            artists: [Artist(id: stableID(forMid: "qq-name-\(artistName)"), name: artistName)],
             size: qq.trackCount,
             type: qq.releaseType,
             qqMid: qq.id
@@ -91,7 +96,7 @@ enum QQMusicAdapter {
     static func playlist(_ qq: QQPlaylist) -> Playlist {
         Playlist(
             id: qq.id,
-            name: qq.name,
+            name: QQMusicText.decoded(qq.name),
             coverURLString: qq.coverURL?.absoluteString,
             playlistDescription: nil,
             trackCount: qq.trackCount,
