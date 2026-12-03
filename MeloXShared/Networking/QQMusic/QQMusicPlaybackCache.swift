@@ -9,7 +9,7 @@ import Foundation
 ///
 /// 参照 qq-music-api（folia-major 内嵌的后端）：CDN 节点测出来以后缓存一段时间，
 /// 同一首歌同一档音质的 vkey 只要一次；正在进行的请求被并发调用方共享，不重复发起。
-nonisolated actor QQMusicPlaybackCache<Value: Sendable> {
+actor QQMusicPlaybackCache<Value: Sendable> {
     private struct Entry {
         let value: Value
         let expiresAt: Date
@@ -167,7 +167,7 @@ nonisolated final class QQSlowHostMemory: @unchecked Sendable {
 }
 
 /// 播放被拒时对登录状态的判断，同一凭证 5 分钟内只向 QQ 确认一次。
-nonisolated actor QQLoginValidityMemory {
+actor QQLoginValidityMemory {
     private var entry: (credential: QQMusicCollectionCredential, validity: QQMusicAccountValidity, expiry: Date)?
 
     func value(for credential: QQMusicCollectionCredential?,

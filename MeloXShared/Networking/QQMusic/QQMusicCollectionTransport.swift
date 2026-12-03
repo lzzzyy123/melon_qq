@@ -42,7 +42,7 @@ nonisolated enum QQMusicSessionError: LocalizedError {
     var errorDescription: String? { "QQ 音乐登录已过期，请重新扫码登录" }
 }
 
-nonisolated actor QQMusicCollectionTransport {
+actor QQMusicCollectionTransport {
     private let session: URLSession
     private let defaults: UserDefaults?
     private let defaultsKey = "melox.qqmusic.collection-device.v1"
