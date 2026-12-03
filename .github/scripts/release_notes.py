@@ -12,14 +12,14 @@ import sys
 
 
 PLATFORM_HEADINGS = {
-    "ios": "iOS + Apple Watch",
+    "ios": "iOS",
     "macos": "macOS",
 }
 LOCALE_HEADINGS = {
     "zh-Hans": "简体中文",
     "en": "English",
 }
-DOCUMENT_TITLE = "MeloX Release Notes / MeloX 更新日志"
+DOCUMENT_TITLE = "MeloX QQ Release Notes / MeloX QQ 更新日志"
 HEADING_PATTERN = re.compile(r"^(?P<level>#{1,6})\s+(?P<title>.+?)\s*$")
 
 LocalizedEntries = dict[str, list[str]]
